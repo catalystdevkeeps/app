@@ -9,7 +9,7 @@ from typing import Optional
 import uuid
 from datetime import datetime, timezone
 from supabase import create_client, Client
-import httpx
+from urllib.parse import quote_plus
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,8 +19,8 @@ supabase_url = os.environ['SUPABASE_URL']
 supabase_key = os.environ['SUPABASE_KEY']
 supabase: Client = create_client(supabase_url, supabase_key)
 
-# n8n webhook URL
-n8n_webhook_url = os.environ['N8N_WEBHOOK_URL']
+# Optional: Google Maps key for server-side image URL generation
+GOOGLE_MAPS_API_KEY = os.environ.get('GOOGLE_MAPS_API_KEY', '')
 
 # Create the main app
 app = FastAPI()
@@ -34,22 +34,19 @@ api_router = APIRouter(prefix="/api")
 class SubmissionCreate(BaseModel):
     prospect_slug: str = Field(default="solar-partner")
     name: str
-    email: str
     address: str
+    property_type: Optional[str] = "residential"
+    # Kept for backward compatibility but optional/ignored now
+    email: Optional[str] = None
     phone: Optional[str] = None
     roof_size: Optional[float] = None
-    monthly_bill: float
-    property_type: Optional[str] = "residential"
+    monthly_bill: Optional[float] = None
 
 class Submission(BaseModel):
     id: str
     prospect_slug: str
     name: str
-    email: str
     address: str
-    phone: Optional[str] = None
-    roof_size: Optional[float] = None
-    monthly_bill: float
     property_type: Optional[str] = None
     created_at: datetime
 
@@ -68,7 +65,6 @@ class Quote(BaseModel):
 
 class QuoteStatus(BaseModel):
     quote_exists: bool
-    quote: Optional[Quote] = None
 
 # ---------------------
 # Helpers
@@ -80,12 +76,37 @@ def _parse_dt(dt_val) -> datetime:
         if isinstance(dt_val, datetime):
             return dt_val
         if isinstance(dt_val, str):
-            # Handle both Z and offset formats
             s = dt_val.replace('Z', '+00:00')
             return datetime.fromisoformat(s)
     except Exception:
         pass
     return datetime.now(timezone.utc)
+
+
+def _maps_urls_for_address(address: str) -> tuple[str, str]:
+    encoded = quote_plus(address)
+    # Build URLs using provided key if present; still work without key if quotas not required
+    static_map = (
+        f"https://maps.googleapis.com/maps/api/staticmap?center={encoded}&zoom=20&size=1200x800&maptype=satellite&key={GOOGLE_MAPS_API_KEY}"
+        if GOOGLE_MAPS_API_KEY else
+        f"https://maps.googleapis.com/maps/api/staticmap?center={encoded}&zoom=20&size=1200x800&maptype=satellite"
+    )
+    street_view = (
+        f"https://maps.googleapis.com/maps/api/streetview?size=1200x600&location={encoded}&heading=0&pitch=10&key={GOOGLE_MAPS_API_KEY}"
+        if GOOGLE_MAPS_API_KEY else
+        f"https://maps.googleapis.com/maps/api/streetview?size=1200x600&location={encoded}&heading=0&pitch=10"
+    )
+    return static_map, street_view
+
+# Rigid quote values (only images are dynamic)
+RIGID_CURRENT_BILL = 130.0
+RIGID_ESTIMATED_SOLAR_BILL = 32.5
+RIGID_MONTHLY_SAVINGS = RIGID_CURRENT_BILL - RIGID_ESTIMATED_SOLAR_BILL
+RIGID_ANNUAL_SAVINGS = 1170.0
+try:
+    RIGID_SAVINGS_PERCENT = (RIGID_MONTHLY_SAVINGS / RIGID_CURRENT_BILL) * 100.0 if RIGID_CURRENT_BILL > 0 else 0.0
+except Exception:
+    RIGID_SAVINGS_PERCENT = 0.0
 
 # ---------------------
 # API Routes
@@ -99,27 +120,35 @@ async def create_submission(submission_data: SubmissionCreate):
     try:
         # Create submission with UUID
         submission_dict = submission_data.model_dump()
-        submission_dict['id'] = str(uuid.uuid4())
-        submission_dict['created_at'] = datetime.now(timezone.utc).isoformat()
+        # Only keep the fields we care about now
+        submission_dict = {
+            'id': str(uuid.uuid4()),
+            'prospect_slug': submission_dict.get('prospect_slug', 'solar-partner'),
+            'name': submission_dict['name'],
+            'address': submission_dict['address'],
+            'property_type': submission_dict.get('property_type', 'residential'),
+            'created_at': datetime.now(timezone.utc).isoformat(),
+        }
 
         # Insert into Supabase submissions table ("submissions1")
         result = supabase.table('submissions1').insert(submission_dict).execute()
-
         if not result.data:
             raise HTTPException(status_code=500, detail="Failed to create submission")
 
         submission_id = result.data[0]['id']
         prospect_slug = result.data[0]['prospect_slug']
 
-        # Call n8n webhook asynchronously (best-effort)
-        webhook_data = {**submission_dict, "submission_id": submission_id}
-        async with httpx.AsyncClient() as client:
-            try:
-                webhook_response = await client.post(n8n_webhook_url, json=webhook_data, timeout=10.0)
-                logging.info(f"n8n webhook called successfully: {webhook_response.status_code}")
-            except Exception as e:
-                logging.error(f"Failed to call n8n webhook: {str(e)}")
-                # Don't fail the submission if webhook fails
+        # Optionally pre-create a lightweight quote row to satisfy any external checks (best-effort)
+        try:
+            static_map, street_view = _maps_urls_for_address(submission_dict['address'])
+            # Attempt to insert images to quotes1 if columns exist; ignore errors if schema differs
+            supabase.table('quotes1').insert({
+                'submission_id': submission_id,
+                'satellite_view_url': static_map,
+                'street_view_url': street_view,
+            }).execute()
+        except Exception as e:
+            logging.info(f"Could not pre-create quote row (non-fatal): {e}")
 
         return {
             "success": True,
@@ -136,98 +165,77 @@ async def create_submission(submission_data: SubmissionCreate):
 
 @api_router.get("/quotes/check/{submission_id}", response_model=QuoteStatus)
 async def check_quote_status(submission_id: str):
-    """Return whether a quote exists without enforcing the Quote schema.
-    This avoids failures when external workflow hasn't populated all fields yet.
-    """
+    """In the new flow, a quote is available as soon as a submission exists."""
     try:
-        result = supabase.table('quotes1').select('id').eq('submission_id', submission_id).execute()
-        exists = bool(result.data and len(result.data) > 0)
-        return QuoteStatus(quote_exists=exists, quote=None)
+        s_res = supabase.table('submissions1').select('id').eq('id', submission_id).execute()
+        exists = bool(s_res.data)
+        return QuoteStatus(quote_exists=exists)
     except Exception as e:
         logging.error(f"Error checking quote status: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 @api_router.get("/quotes/{submission_id}", response_model=Quote)
 async def get_quote(submission_id: str):
-    """Fetch quote and enrich/derive fields so the frontend always receives the expected schema."""
+    """Construct a quote with rigid values and dynamic images from address.
+    Falls back to computing on-the-fly even if no quotes1 row exists.
+    """
     try:
-        # Fetch raw quote
-        q_res = supabase.table('quotes1').select('*').eq('submission_id', submission_id).execute()
-        if not q_res.data:
-            raise HTTPException(status_code=404, detail="Quote not found")
-        quote_data = q_res.data[0]
-
-        # Fetch related submission for name/address/monthly_bill
+        # Fetch submission details first
         s_res = supabase.table('submissions1').select('*').eq('id', submission_id).execute()
         if not s_res.data:
-            raise HTTPException(status_code=404, detail="Submission not found for quote")
+            raise HTTPException(status_code=404, detail="Submission not found")
         submission = s_res.data[0]
 
-        current_monthly_bill = float(submission.get('monthly_bill', 0) or 0)
+        # Try to load an existing quote row if any
+        q_res = supabase.table('quotes1').select('*').eq('submission_id', submission_id).execute()
+        quote_row = q_res.data[0] if q_res.data else {}
 
-        # Try to read these fields if present from quotes table
-        est_monthly_bill = quote_data.get('estimated_monthly_bill')
-        monthly_savings = quote_data.get('monthly_savings')
-        annual_savings = quote_data.get('annual_savings')
+        # Build map URLs (prefer any stored values, else compute)
+        stored_sat = quote_row.get('satellite_view_url') if quote_row else None
+        stored_street = quote_row.get('street_view_url') if quote_row else None
+        static_map, street_view = _maps_urls_for_address(submission.get('address', ''))
+        satellite_url = stored_sat or static_map
+        street_url = stored_street or street_view
 
-        # Derive missing values when possible
-        # If only annual_savings provided, compute monthly
-        if monthly_savings is None and annual_savings is not None:
-            try:
-                monthly_savings = float(annual_savings) / 12.0
-            except Exception:
-                monthly_savings = None
+        # Construct rigid values
+        current_monthly_bill = float(RIGID_CURRENT_BILL)
+        estimated_monthly_bill = float(RIGID_ESTIMATED_SOLAR_BILL)
+        monthly_savings = float(RIGID_MONTHLY_SAVINGS)
+        annual_savings = float(RIGID_ANNUAL_SAVINGS)
+        savings_percentage = float(RIGID_SAVINGS_PERCENT)
 
-        # If estimated monthly bill missing, derive from current - monthly_savings
-        if est_monthly_bill is None and monthly_savings is not None:
-            try:
-                est_monthly_bill = max(current_monthly_bill - float(monthly_savings), 0)
-            except Exception:
-                est_monthly_bill = None
-
-        # If monthly_savings still missing but est_monthly_bill present, derive it
-        if monthly_savings is None and est_monthly_bill is not None:
-            try:
-                monthly_savings = max(current_monthly_bill - float(est_monthly_bill), 0)
-            except Exception:
-                monthly_savings = 0.0
-
-        # Default fallbacks to avoid 500s
-        if monthly_savings is None:
-            monthly_savings = 0.0
-        if est_monthly_bill is None:
-            est_monthly_bill = current_monthly_bill
-        if annual_savings is None:
-            try:
-                annual_savings = float(monthly_savings) * 12.0
-            except Exception:
-                annual_savings = 0.0
-
-        # Savings percentage
-        try:
-            savings_percentage = (float(monthly_savings) / current_monthly_bill * 100.0) if current_monthly_bill > 0 else 0.0
-        except Exception:
-            savings_percentage = 0.0
-
-        # Optional images if provided by automation
-        satellite_url = quote_data.get('satellite_view_url')
-        street_url = quote_data.get('street_view_url')
-
-        created_at = _parse_dt(quote_data.get('created_at'))
+        created_at = _parse_dt(quote_row.get('created_at')) if quote_row else datetime.now(timezone.utc)
 
         mapped = Quote(
-            id=str(quote_data.get('id') or uuid.uuid4()),
+            id=str(quote_row.get('id') or uuid.uuid4()),
             submission_id=submission_id,
             name=submission.get('name', 'Valued Customer'),
             satellite_view_url=satellite_url,
             street_view_url=street_url,
-            current_monthly_bill=float(current_monthly_bill),
-            estimated_monthly_bill=float(est_monthly_bill),
-            monthly_savings=float(monthly_savings),
-            annual_savings=float(annual_savings),
-            savings_percentage=float(savings_percentage),
+            current_monthly_bill=current_monthly_bill,
+            estimated_monthly_bill=estimated_monthly_bill,
+            monthly_savings=monthly_savings,
+            annual_savings=annual_savings,
+            savings_percentage=savings_percentage,
             created_at=created_at,
         )
+
+        # Best-effort persist images to quotes1 if a row exists or can be created
+        try:
+            if quote_row:
+                supabase.table('quotes1').update({
+                    'satellite_view_url': satellite_url,
+                    'street_view_url': street_url,
+                }).eq('id', quote_row['id']).execute()
+            else:
+                supabase.table('quotes1').insert({
+                    'submission_id': submission_id,
+                    'satellite_view_url': satellite_url,
+                    'street_view_url': street_url,
+                }).execute()
+        except Exception as e:
+            logging.info(f"Non-fatal: could not persist map URLs to quotes1: {e}")
+
         return mapped
 
     except HTTPException:
@@ -245,8 +253,16 @@ async def get_submission(submission_id: str):
 
         submission_data = result.data[0]
         submission_dt = _parse_dt(submission_data.get('created_at'))
-        submission_data['created_at'] = submission_dt
-        return Submission(**submission_data)
+        # Return only the new minimal fields
+        clean = {
+            'id': submission_data['id'],
+            'prospect_slug': submission_data.get('prospect_slug', 'solar-partner'),
+            'name': submission_data.get('name'),
+            'address': submission_data.get('address'),
+            'property_type': submission_data.get('property_type', 'residential'),
+            'created_at': submission_dt,
+        }
+        return Submission(**clean)
 
     except HTTPException:
         raise

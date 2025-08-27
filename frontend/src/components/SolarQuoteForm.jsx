@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { User, Mail, Phone, MapPin, DollarSign, Home, Zap } from 'lucide-react';
+import { User, MapPin, Home, Zap } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -10,11 +10,7 @@ const SolarQuoteForm = () => {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: '',
-    email: '',
     address: '',
-    phone: '',
-    monthly_bill: '',
-    roof_size: '',
     property_type: 'residential'
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -34,25 +30,19 @@ const SolarQuoteForm = () => {
     setError('');
 
     try {
-      // Validate required fields
-      if (!formData.name || !formData.email || !formData.address || !formData.monthly_bill) {
-        throw new Error('Please fill in all required fields');
+      if (!formData.name || !formData.address) {
+        throw new Error('Please fill in name and address');
       }
 
-      // Convert numeric fields
       const submitData = {
-        ...formData,
-        monthly_bill: parseFloat(formData.monthly_bill),
-        roof_size: formData.roof_size ? parseFloat(formData.roof_size) : null,
+        name: formData.name,
+        address: formData.address,
+        property_type: formData.property_type,
         prospect_slug: 'solar-partner'
       };
 
-      console.log('Submitting data:', submitData);
-
       const response = await axios.post(`${API}/submissions`, submitData);
-      
       if (response.data.success) {
-        // Navigate to loading page with submission_id and prospect_slug
         navigate(`/loading?submission_id=${response.data.submission_id}&prospect_slug=${response.data.prospect_slug}`);
       } else {
         throw new Error('Failed to submit form');
@@ -73,9 +63,7 @@ const SolarQuoteForm = () => {
             <Zap size={28} />
           </div>
           <h1 className="form-title">Get Your Solar Quote</h1>
-          <p className="form-subtitle">
-            Discover how much you can save with solar energy. Get your personalized quote in minutes!
-          </p>
+          <p className="form-subtitle">Enter your details to generate your personalised solar estimate.</p>
         </div>
 
         {error && (
@@ -112,39 +100,6 @@ const SolarQuoteForm = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="email">
-              <Mail className="form-label-icon" size={18} />
-              Email Address *
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              value={formData.email}
-              onChange={handleChange}
-              placeholder="Enter your email address"
-              className="form-input"
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="phone">
-              <Phone className="form-label-icon" size={18} />
-              Phone Number
-            </label>
-            <input
-              id="phone"
-              name="phone"
-              type="tel"
-              value={formData.phone}
-              onChange={handleChange}
-              placeholder="Enter your phone number"
-              className="form-input"
-            />
-          </div>
-
-          <div className="form-group">
             <label className="form-label" htmlFor="address">
               <MapPin className="form-label-icon" size={18} />
               Property Address *
@@ -158,42 +113,6 @@ const SolarQuoteForm = () => {
               placeholder="Enter your property address"
               className="form-input"
               required
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="monthly_bill">
-              <DollarSign className="form-label-icon" size={18} />
-              Monthly Electric Bill ($) *
-            </label>
-            <input
-              id="monthly_bill"
-              name="monthly_bill"
-              type="number"
-              min="0"
-              step="0.01"
-              value={formData.monthly_bill}
-              onChange={handleChange}
-              placeholder="Enter your average monthly bill"
-              className="form-input"
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="roof_size">
-              <Home className="form-label-icon" size={18} />
-              Estimated Roof Size (sq ft)
-            </label>
-            <input
-              id="roof_size"
-              name="roof_size"
-              type="number"
-              min="0"
-              value={formData.roof_size}
-              onChange={handleChange}
-              placeholder="Optional - estimated roof size"
-              className="form-input"
             />
           </div>
 
@@ -215,20 +134,12 @@ const SolarQuoteForm = () => {
             </select>
           </div>
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="submit-btn"
-          >
+          <button type="submit" disabled={isSubmitting} className="submit-btn">
             {isSubmitting ? (
               <>
                 <div style={{
-                  width: '18px',
-                  height: '18px',
-                  border: '2px solid rgba(255, 255, 255, 0.3)',
-                  borderTop: '2px solid #ffffff',
-                  borderRadius: '50%',
-                  animation: 'spin 1s linear infinite'
+                  width: '18px', height: '18px', border: '2px solid rgba(255, 255, 255, 0.3)',
+                  borderTop: '2px solid #ffffff', borderRadius: '50%', animation: 'spin 1s linear infinite'
                 }}></div>
                 Submitting...
               </>
@@ -240,17 +151,6 @@ const SolarQuoteForm = () => {
             )}
           </button>
         </form>
-
-        <div className="form-footer">
-          <div className="form-footer-item">
-            <span className="form-footer-icon">🔒</span>
-            Your information is secure
-          </div>
-          <div className="form-footer-item">
-            <Zap className="form-footer-icon" size={16} />
-            Free solar consultation
-          </div>
-        </div>
       </div>
     </div>
   );

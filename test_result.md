@@ -102,70 +102,49 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-user_problem_statement: "Users cannot see quotes after submitting the form. Fix backend issues so quote polling works and quote page loads with expected fields."
+user_problem_statement: "Replace webhook with direct image generation from address; only Name, Address, Property Type in form; dynamic images only, rest rigid; make quote green, bigger images, no logo."
 
 backend:
-  - task: "Harden /api/quotes/check to avoid schema validation errors and just return existence"
+  - task: "Remove webhook dependency; accept minimal submission fields; pre-create images and update quotes flow"
     implemented: true
-    working: true
+    working: NA
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: false
+    needs_retesting: true
     status_history:
       - working: NA
         agent: "main"
-        comment: "Updated endpoint to only return quote_exists based on quotes1 table; no Quote parsing."
-      - working: true
-        agent: "testing"
-        comment: "✅ PASSED - GET /api/quotes/check/{id} returns 200 with quote_exists boolean. Tested with both existing quote (returns true) and new submission (returns false). No schema validation errors encountered."
-
-  - task: "Enrich /api/quotes/{submission_id} by joining submissions1 and quotes1 and deriving missing fields"
-    implemented: true
-    working: true
-    file: "/app/backend/server.py"
-    stuck_count: 0
-    priority: "high"
-    needs_retesting: false
-    status_history:
-      - working: NA
-        agent: "main"
-        comment: "Added robust mapping and fallbacks (derive monthly/annual savings, handle missing images, parse created_at)."
-      - working: true
-        agent: "testing"
-        comment: "✅ PASSED - GET /api/quotes/{id} successfully returns enriched quote data with all required fields (name, savings calculations, etc.) for existing quotes. Returns 404 for submissions without quotes. Field derivation and fallbacks working correctly."
+        comment: "create_submission now only stores name/address/property_type and best-effort pre-creates quote images; /quotes/check returns true if submission exists; /quotes builds rigid values + dynamic images and persists them if possible."
 
 frontend:
-  - task: "Submit form and poll for quote, then render quote page"
+  - task: "Simplify form to Name, Address, Property Type; adjust quote layout (green theme, bigger images, no logo)"
     implemented: true
     working: NA
     file: "/app/frontend/src/components"
     stuck_count: 0
-    priority: "medium"
-    needs_retesting: false
+    priority: "high"
+    needs_retesting: true
     status_history:
       - working: NA
         agent: "main"
-        comment: "No frontend changes yet. Will test after backend passes."
+        comment: "Form simplified and submission payload updated; Quote page layout updated per spec."
 
 metadata:
   created_by: "main_agent"
   version: "1.0"
-  test_sequence: 2
+  test_sequence: 3
   run_ui: false
 
 test_plan:
   current_focus:
-    - "Harden /api/quotes/check"
-    - "Enrich /api/quotes/{submission_id}"
+    - "Backend: verify new flow /api/submissions works with minimal fields"
+    - "Backend: /api/quotes/check returns true after submission"
+    - "Backend: /api/quotes/{id} returns rigid numbers and dynamic image URLs"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
 
 agent_communication:
   - agent: "main"
-    message: "Implemented backend fixes for quote endpoints. Please run backend smoke tests: (1) GET /api, (2) POST /api/submissions (expect success), (3) GET /api/submissions/{id}, (4) GET /api/quotes/check/{id} (should be 200 with quote_exists false initially), (5) GET /api/quotes/{id} should be 404 until quote exists."
-  - agent: "testing"
-    message: "✅ BACKEND SMOKE TESTS COMPLETED - All core functionality working correctly. Tested all 5 required endpoints: (1) GET /api returns 200 with message ✅ (2) POST /api/submissions returns 200 with submission_id ✅ (3) GET /api/submissions/{id} returns 200 ✅ (4) GET /api/quotes/check/{id} returns 200 with quote_exists boolean ✅ (5) GET /api/quotes/{id} returns 404 when quote not ready, 200 when quote exists ✅. Minor: UUID validation returns 500 instead of 404 for malformed IDs, but this doesn't affect user flow. Backend is ready for frontend integration."
-  - agent: "testing"
-    message: "✅ END-TO-END FLOW VERIFICATION COMPLETED - Verified complete flow with seeded test data (ID: e1534635-7a29-48e3-912f-f6301e6accaa): (1) GET /api returns 200 ✅ (2) GET /api/submissions/{id} returns 200 with all submission fields ✅ (3) GET /api/quotes/check/{id} returns 200 with quote_exists: true ✅ (4) GET /api/quotes/{id} returns 200 with all enriched fields (name: John Doe, current_monthly_bill: 180.5, estimated_monthly_bill: 0.0, monthly_savings: 266.67, annual_savings: 3200.0, savings_percentage: 147.74) ✅. All backend APIs working perfectly with real seeded data. Backend implementation is complete and ready for production use."
+    message: "Implemented new no-webhook flow. Please run backend tests: POST /api/submissions with {name,address,property_type}; then GET /api/quotes/check/{id} should be true; GET /api/quotes/{id} should include satellite_view_url and street_view_url with Google Maps URLs and rigid savings values."
