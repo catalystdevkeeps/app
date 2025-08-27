@@ -381,8 +381,8 @@ def test_end_to_end_flow():
         return 1
 
 def main():
-    """Run the end-to-end flow test"""
-    return test_end_to_end_flow()
+    """Run the minimal submission flow test as specified in review request"""
+    return test_minimal_submission_flow()
 
 if __name__ == "__main__":
     sys.exit(main())
