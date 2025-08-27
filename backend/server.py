@@ -153,7 +153,7 @@ async def get_quote(submission_id: str):
 @api_router.get("/submissions/{submission_id}", response_model=Submission)
 async def get_submission(submission_id: str):
     try:
-        result = supabase.table('submissions').select('*').eq('id', submission_id).execute()
+        result = supabase.table('submissions1').select('*').eq('id', submission_id).execute()
         
         if not result.data or len(result.data) == 0:
             raise HTTPException(status_code=404, detail="Submission not found")
