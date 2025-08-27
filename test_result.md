@@ -165,3 +165,5 @@ test_plan:
 agent_communication:
   - agent: "main"
     message: "Implemented backend fixes for quote endpoints. Please run backend smoke tests: (1) GET /api, (2) POST /api/submissions (expect success), (3) GET /api/submissions/{id}, (4) GET /api/quotes/check/{id} (should be 200 with quote_exists false initially), (5) GET /api/quotes/{id} should be 404 until quote exists."
+  - agent: "testing"
+    message: "✅ BACKEND SMOKE TESTS COMPLETED - All core functionality working correctly. Tested all 5 required endpoints: (1) GET /api returns 200 with message ✅ (2) POST /api/submissions returns 200 with submission_id ✅ (3) GET /api/submissions/{id} returns 200 ✅ (4) GET /api/quotes/check/{id} returns 200 with quote_exists boolean ✅ (5) GET /api/quotes/{id} returns 404 when quote not ready, 200 when quote exists ✅. Minor: UUID validation returns 500 instead of 404 for malformed IDs, but this doesn't affect user flow. Backend is ready for frontend integration."
