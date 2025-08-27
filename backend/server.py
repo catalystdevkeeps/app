@@ -79,7 +79,7 @@ async def create_submission(submission_data: SubmissionCreate):
         submission_dict['created_at'] = datetime.now(timezone.utc).isoformat()
         
         # Insert into Supabase submissions table
-        result = supabase.table('submissions').insert(submission_dict).execute()
+        result = supabase.table('submissions1').insert(submission_dict).execute()
         
         if not result.data:
             raise HTTPException(status_code=500, detail="Failed to create submission")
