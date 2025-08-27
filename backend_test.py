@@ -1,0 +1,207 @@
+import requests
+import sys
+import json
+from datetime import datetime
+
+class SolarQuoteAPITester:
+    def __init__(self, base_url="https://solarbolt.preview.emergentagent.com"):
+        self.base_url = base_url
+        self.api_url = f"{base_url}/api"
+        self.tests_run = 0
+        self.tests_passed = 0
+        self.test_submission_id = "75d0df29-881f-44c5-a0c1-65449fdba63d"  # Known test data
+
+    def run_test(self, name, method, endpoint, expected_status, data=None, headers=None):
+        """Run a single API test"""
+        url = f"{self.api_url}/{endpoint}" if not endpoint.startswith('http') else endpoint
+        if headers is None:
+            headers = {'Content-Type': 'application/json'}
+
+        self.tests_run += 1
+        print(f"\n🔍 Testing {name}...")
+        print(f"   URL: {url}")
+        
+        try:
+            if method == 'GET':
+                response = requests.get(url, headers=headers, timeout=30)
+            elif method == 'POST':
+                response = requests.post(url, json=data, headers=headers, timeout=30)
+            elif method == 'PUT':
+                response = requests.put(url, json=data, headers=headers, timeout=30)
+            elif method == 'DELETE':
+                response = requests.delete(url, headers=headers, timeout=30)
+
+            print(f"   Status Code: {response.status_code}")
+            
+            success = response.status_code == expected_status
+            if success:
+                self.tests_passed += 1
+                print(f"✅ Passed - Status: {response.status_code}")
+                try:
+                    response_data = response.json()
+                    print(f"   Response: {json.dumps(response_data, indent=2)[:200]}...")
+                    return True, response_data
+                except:
+                    return True, response.text
+            else:
+                print(f"❌ Failed - Expected {expected_status}, got {response.status_code}")
+                try:
+                    error_data = response.json()
+                    print(f"   Error: {error_data}")
+                except:
+                    print(f"   Error: {response.text}")
+                return False, {}
+
+        except Exception as e:
+            print(f"❌ Failed - Error: {str(e)}")
+            return False, {}
+
+    def test_api_root(self):
+        """Test API root endpoint"""
+        return self.run_test(
+            "API Root",
+            "GET",
+            "",
+            200
+        )
+
+    def test_create_submission(self):
+        """Test creating a new submission"""
+        test_data = {
+            "name": "Test User",
+            "email": "test@example.com",
+            "address": "123 Test Street, Test City, TC 12345",
+            "phone": "555-123-4567",
+            "monthly_bill": 150.50,
+            "roof_size": 2000,
+            "property_type": "residential"
+        }
+        
+        success, response = self.run_test(
+            "Create Submission",
+            "POST",
+            "submissions",
+            200,
+            data=test_data
+        )
+        
+        if success and 'submission_id' in response:
+            self.new_submission_id = response['submission_id']
+            print(f"   Created submission ID: {self.new_submission_id}")
+            return True, response
+        return False, {}
+
+    def test_get_submission(self, submission_id=None):
+        """Test getting a submission by ID"""
+        test_id = submission_id or self.test_submission_id
+        return self.run_test(
+            f"Get Submission ({test_id[:8]}...)",
+            "GET",
+            f"submissions/{test_id}",
+            200
+        )
+
+    def test_check_quote_status(self, submission_id=None):
+        """Test checking quote status"""
+        test_id = submission_id or self.test_submission_id
+        return self.run_test(
+            f"Check Quote Status ({test_id[:8]}...)",
+            "GET",
+            f"quotes/check/{test_id}",
+            200
+        )
+
+    def test_get_quote(self, submission_id=None):
+        """Test getting a quote by submission ID"""
+        test_id = submission_id or self.test_submission_id
+        return self.run_test(
+            f"Get Quote ({test_id[:8]}...)",
+            "GET",
+            f"quotes/{test_id}",
+            200
+        )
+
+    def test_invalid_endpoints(self):
+        """Test error handling for invalid endpoints"""
+        print("\n🔍 Testing Error Handling...")
+        
+        # Test non-existent submission
+        self.run_test(
+            "Non-existent Submission",
+            "GET",
+            "submissions/invalid-id",
+            404
+        )
+        
+        # Test non-existent quote
+        self.run_test(
+            "Non-existent Quote",
+            "GET",
+            "quotes/invalid-id",
+            404
+        )
+        
+        # Test invalid submission data
+        invalid_data = {
+            "name": "",  # Empty required field
+            "email": "invalid-email",  # Invalid email
+            "monthly_bill": -100  # Invalid negative value
+        }
+        
+        self.run_test(
+            "Invalid Submission Data",
+            "POST",
+            "submissions",
+            422  # Validation error
+        )
+
+def main():
+    print("🚀 Starting Solar Quote API Tests")
+    print("=" * 50)
+    
+    tester = SolarQuoteAPITester()
+    
+    # Test API availability
+    success, _ = tester.test_api_root()
+    if not success:
+        print("❌ API is not accessible. Stopping tests.")
+        return 1
+    
+    # Test submission creation
+    print("\n📝 Testing Submission Creation...")
+    success, response = tester.test_create_submission()
+    new_submission_id = None
+    if success and 'submission_id' in response:
+        new_submission_id = response['submission_id']
+    
+    # Test getting submissions
+    print("\n📋 Testing Submission Retrieval...")
+    tester.test_get_submission()  # Test with known ID
+    if new_submission_id:
+        tester.test_get_submission(new_submission_id)  # Test with newly created ID
+    
+    # Test quote checking
+    print("\n💰 Testing Quote Operations...")
+    tester.test_check_quote_status()  # Test with known ID
+    if new_submission_id:
+        tester.test_check_quote_status(new_submission_id)  # Test with new ID
+    
+    # Test quote retrieval
+    tester.test_get_quote()  # Test with known ID that should have a quote
+    
+    # Test error handling
+    tester.test_invalid_endpoints()
+    
+    # Print final results
+    print("\n" + "=" * 50)
+    print(f"📊 Test Results: {tester.tests_passed}/{tester.tests_run} tests passed")
+    
+    if tester.tests_passed == tester.tests_run:
+        print("🎉 All tests passed!")
+        return 0
+    else:
+        print(f"⚠️  {tester.tests_run - tester.tests_passed} tests failed")
+        return 1
+
+if __name__ == "__main__":
+    sys.exit(main())
