@@ -126,7 +126,10 @@ async def create_submission(submission_data: SubmissionCreate):
             'prospect_slug': submission_dict.get('prospect_slug', 'solar-partner'),
             'name': submission_dict['name'],
             'email': submission_dict.get('email', 'noemail@example.com'),  # Default email for minimal submissions
+            'phone': submission_dict.get('phone', '000-000-0000'),  # Default phone for minimal submissions
             'address': submission_dict['address'],
+            'roof_size': submission_dict.get('roof_size', 2000.0),  # Default roof size
+            'monthly_bill': submission_dict.get('monthly_bill', 130.0),  # Default monthly bill
             'property_type': submission_dict.get('property_type', 'residential'),
             'created_at': datetime.now(timezone.utc).isoformat(),
         }
