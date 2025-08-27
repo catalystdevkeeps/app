@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 
@@ -9,20 +9,11 @@ const LoadingPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [progress, setProgress] = useState(0);
-  const [timeElapsed, setTimeElapsed] = useState(0);
   const [error, setError] = useState('');
-  const [currentMessage, setCurrentMessage] = useState(0);
+  const readyRef = useRef(false);
 
   const submissionId = searchParams.get('submission_id');
   const prospectSlug = searchParams.get('prospect_slug');
-
-  const loadingMessages = [
-    "🔍 Analyzing your energy usage patterns...",
-    "☀️ Calculating optimal solar panel placement...",
-    "💰 Computing your potential savings...",
-    "📊 Generating your personalized quote...",
-    "⚡ Almost ready - finalizing your report..."
-  ];
 
   useEffect(() => {
     if (!submissionId || !prospectSlug) {
@@ -30,60 +21,53 @@ const LoadingPage = () => {
       return;
     }
 
-    // Progress animation
-    const progressInterval = setInterval(() => {
-      setProgress(prev => {
-        if (prev >= 95) return prev;
-        return prev + Math.random() * 5;
-      });
-    }, 500);
+    const MIN_DURATION = 500; // ms
+    const MAX_DURATION = 900; // ms
+    const duration = Math.floor(Math.random() * (MAX_DURATION - MIN_DURATION)) + MIN_DURATION;
+    const startTime = performance.now();
 
-    // Time tracking
-    const timeInterval = setInterval(() => {
-      setTimeElapsed(prev => prev + 1);
-    }, 1000);
-
-    // Message rotation
-    const messageInterval = setInterval(() => {
-      setCurrentMessage(prev => (prev + 1) % loadingMessages.length);
-    }, 3000);
-
-    // Polling for quote
-    const pollForQuote = async () => {
-      try {
-        const response = await axios.get(`${API}/quotes/check/${submissionId}`);
-        
-        if (response.data.quote_exists) {
-          console.log('Quote found:', response.data);
-          clearInterval(progressInterval);
-          clearInterval(timeInterval);
-          clearInterval(messageInterval);
-          setProgress(100);
-          setTimeout(() => {
-            navigate(`/${prospectSlug}/quote/${submissionId}`);
-          }, 1000);
-        }
-      } catch (err) {
-        console.error('Error checking quote status:', err);
-        if (timeElapsed > 60) { // After 60 seconds, show error
-          setError('Quote generation is taking longer than expected. Please contact support.');
-          clearInterval(progressInterval);
-          clearInterval(timeInterval);
-          clearInterval(messageInterval);
-        }
+    let rafId;
+    const tick = (now) => {
+      const elapsed = now - startTime;
+      const pct = Math.min(99, Math.floor((elapsed / duration) * 92) + 7); // smooth fast bar to ~99
+      setProgress(pct);
+      if (pct < 99 && !readyRef.current) {
+        rafId = requestAnimationFrame(tick);
       }
     };
 
-    const pollInterval = setInterval(pollForQuote, 2000); // Poll every 2 seconds
+    rafId = requestAnimationFrame(tick);
 
-    // Cleanup intervals
-    return () => {
-      clearInterval(progressInterval);
-      clearInterval(timeInterval);
-      clearInterval(messageInterval);
-      clearInterval(pollInterval);
+    // Warm the quote endpoint to generate dynamic images and ensure data is ready
+    const warmQuote = async () => {
+      try {
+        await axios.get(`${API}/quotes/${submissionId}`);
+        readyRef.current = true;
+        setProgress(100);
+        // tiny visual delay so users can see completion
+        setTimeout(() => navigate(`/${prospectSlug}/quote/${submissionId}`), 100);
+      } catch (err) {
+        console.error('Error generating quote:', err);
+        // Even on failure, try check endpoint; if exists, proceed
+        try {
+          const chk = await axios.get(`${API}/quotes/check/${submissionId}`);
+          if (chk.data?.quote_exists) {
+            readyRef.current = true;
+            setProgress(100);
+            setTimeout(() => navigate(`/${prospectSlug}/quote/${submissionId}`), 100);
+            return;
+          }
+        } catch (e) {}
+        setError('Unable to prepare your quote. Please go back and try again.');
+      }
     };
-  }, [submissionId, prospectSlug, navigate, timeElapsed]);
+
+    warmQuote();
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [submissionId, prospectSlug, navigate]);
 
   if (error) {
     return (
@@ -91,44 +75,39 @@ const LoadingPage = () => {
         <div className="error-card">
           <h1 className="error-title">⚠️ Something went wrong</h1>
           <p className="error-message">{error}</p>
-          <a href="/" className="back-button">
-            ← Back to Form
-          </a>
+          <a href="/" className="back-button">← Back to Form</a>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="solar-loading-container">
-      <div className="solar-loading-card">
-        <div className="solar-loading-spinner"></div>
-        
-        <h1 className="solar-loading-title">Creating Your Solar Quote</h1>
-        
-        <p className="solar-loading-message">
-          {loadingMessages[currentMessage]}
-        </p>
-
-        <div className="solar-progress-bar">
-          <div 
-            className="solar-progress-fill" 
-            style={{ width: `${Math.min(progress, 100)}%` }}
-          ></div>
+    <div style={{
+      minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
+      background: '#f0fdf4', padding: '2rem'
+    }}>
+      <div style={{
+        width: '100%', maxWidth: 520, background: 'white', borderRadius: 16, border: '1px solid #e5e7eb',
+        padding: '1.5rem', boxShadow: '0 10px 30px rgba(0,0,0,0.06)'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+          <div style={{ width: 12, height: 12, borderRadius: 9999, background: '#16a34a' }} />
+          <h2 style={{ margin: 0, color: '#065f46', fontWeight: 800 }}>Preparing Your Solar Quote</h2>
         </div>
-        
-        <p className="solar-progress-text">
-          {Math.round(progress)}% Complete
-        </p>
+        <p style={{ color: '#374151', marginBottom: 14 }}>Almost there — generating your personalised images and savings.</p>
 
-        <div className="solar-progress-details">
-          <span>Time: {timeElapsed}s</span>
-          <span>Submission: {submissionId?.slice(-8)}</span>
+        <div style={{ width: '100%', height: 10, background: '#dcfce7', borderRadius: 9999, overflow: 'hidden' }}>
+          <div
+            style={{
+              width: `${progress}%`, height: '100%',
+              background: 'linear-gradient(90deg, #16a34a 0%, #22c55e 100%)',
+              transition: 'width 120ms ease-out'
+            }}
+          />
         </div>
-
-        <div className="solar-loading-tip">
-          <p>💡 Did you know?</p>
-          <p>The average household can save $20,000+ over 20 years with solar energy!</p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#065f46', marginTop: 8 }}>
+          <span>Loading</span>
+          <span>{Math.min(progress, 100)}%</span>
         </div>
       </div>
     </div>
