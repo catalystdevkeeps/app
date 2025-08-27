@@ -9,7 +9,7 @@ class SolarQuoteAPITester:
         self.api_url = f"{base_url}/api"
         self.tests_run = 0
         self.tests_passed = 0
-        self.test_submission_id = "75d0df29-881f-44c5-a0c1-65449fdba63d"  # Known test data
+        self.test_submission_id = "e1534635-7a29-48e3-912f-f6301e6accaa"  # Seeded test data from test_supabase.py
 
     def run_test(self, name, method, endpoint, expected_status, data=None, headers=None):
         """Run a single API test"""
