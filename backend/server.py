@@ -36,7 +36,7 @@ class SubmissionCreate(BaseModel):
     name: str
     address: str
     property_type: Optional[str] = "residential"
-    # Kept for backward compatibility but optional/ignored now
+    # Back-compat optional fields (ignored by UI but kept to satisfy DB schema when present)
     email: Optional[str] = None
     phone: Optional[str] = None
     roof_size: Optional[float] = None
@@ -71,7 +71,6 @@ class QuoteStatus(BaseModel):
 # ---------------------
 
 def _parse_dt(dt_val) -> datetime:
-    """Parse various datetime formats returned by Supabase or fallback to now."""
     try:
         if isinstance(dt_val, datetime):
             return dt_val
@@ -85,7 +84,6 @@ def _parse_dt(dt_val) -> datetime:
 
 def _maps_urls_for_address(address: str) -> tuple[str, str]:
     encoded = quote_plus(address)
-    # Build URLs using provided key if present; still work without key if quotas not required
     static_map = (
         f"https://maps.googleapis.com/maps/api/staticmap?center={encoded}&zoom=20&size=1200x800&maptype=satellite&key={GOOGLE_MAPS_API_KEY}"
         if GOOGLE_MAPS_API_KEY else
@@ -108,38 +106,9 @@ try:
 except Exception:
     RIGID_SAVINGS_PERCENT = 0.0
 
-# Try helpers that support either *1 or base table names
-PRIMARY_SUBMISSIONS = 'submissions1'
-FALLBACK_SUBMISSIONS = 'submissions'
-PRIMARY_QUOTES = 'quotes1'
-FALLBACK_QUOTES = 'quotes'
-
-def _insert_into_any(table_primary: str, table_fallback: str, data: dict):
-    """Try insert into primary table; if it fails, try fallback table. Return result and table used."""
-    try:
-        res = supabase.table(table_primary).insert(data).execute()
-        if res.data:
-            return res, table_primary
-    except Exception as e:
-        logging.info(f"Primary insert into {table_primary} failed: {e}. Trying {table_fallback}...")
-    # Fallback
-    res = supabase.table(table_fallback).insert(data).execute()
-    return res, table_fallback
-
-
-def _select_one_by_eq_any(table_primary: str, table_fallback: str, col: str, val: str):
-    """Select * eq col=val from primary table, fallback to alt if empty or error."""
-    try:
-        res = supabase.table(table_primary).select('*').eq(col, val).execute()
-        if res.data:
-            return res.data[0], table_primary
-    except Exception as e:
-        logging.info(f"Primary select from {table_primary} failed: {e}. Trying {table_fallback}...")
-    # Fallback
-    res = supabase.table(table_fallback).select('*').eq(col, val).execute()
-    if res.data:
-        return res.data[0], table_fallback
-    return None, table_fallback
+# Table names (locked as requested)
+SUBMISSIONS_TABLE = 'submissions1'
+QUOTES_TABLE = 'quotes1'
 
 # ---------------------
 # API Routes
@@ -151,9 +120,8 @@ async def root():
 @api_router.post("/submissions", response_model=dict)
 async def create_submission(submission_data: SubmissionCreate):
     try:
-        # Create submission with UUID
         original_dict = submission_data.model_dump()
-        # Ensure compatibility with existing Supabase columns (provide sensible defaults)
+        # Provide defaults so insert never fails against NOT NULL constraints
         submission_dict = {
             'id': str(uuid.uuid4()),
             'prospect_slug': original_dict.get('prospect_slug', 'solar-partner'),
@@ -167,32 +135,22 @@ async def create_submission(submission_data: SubmissionCreate):
             'created_at': datetime.now(timezone.utc).isoformat(),
         }
 
-        # Insert into submissions (supports either submissions1 or submissions)
-        result, used_table = _insert_into_any(PRIMARY_SUBMISSIONS, FALLBACK_SUBMISSIONS, submission_dict)
+        # Insert into submissions1 only (as requested)
+        result = supabase.table(SUBMISSIONS_TABLE).insert(submission_dict).execute()
         if not result.data:
             raise HTTPException(status_code=500, detail="Failed to create submission")
 
         submission_id = result.data[0]['id']
         prospect_slug = result.data[0].get('prospect_slug', submission_dict['prospect_slug'])
-        logging.info(f"Submission inserted into table: {used_table}")
 
-        # Best-effort create/update map URLs in quotes table (supports quotes1 or quotes)
+        # Pre-create map URLs in quotes1 (non-fatal on failure)
         try:
             static_map, street_view = _maps_urls_for_address(submission_dict['address'])
-            try:
-                supabase.table(PRIMARY_QUOTES).insert({
-                    'submission_id': submission_id,
-                    'satellite_view_url': static_map,
-                    'street_view_url': street_view,
-                }).execute()
-                logging.info(f"Quote row pre-created in table: {PRIMARY_QUOTES}")
-            except Exception:
-                supabase.table(FALLBACK_QUOTES).insert({
-                    'submission_id': submission_id,
-                    'satellite_view_url': static_map,
-                    'street_view_url': street_view,
-                }).execute()
-                logging.info(f"Quote row pre-created in table: {FALLBACK_QUOTES}")
+            supabase.table(QUOTES_TABLE).insert({
+                'submission_id': submission_id,
+                'satellite_view_url': static_map,
+                'street_view_url': street_view,
+            }).execute()
         except Exception as e:
             logging.info(f"Could not pre-create quote row (non-fatal): {e}")
 
@@ -211,86 +169,68 @@ async def create_submission(submission_data: SubmissionCreate):
 
 @api_router.get("/quotes/check/{submission_id}", response_model=QuoteStatus)
 async def check_quote_status(submission_id: str):
-    """In the new flow, a quote is available as soon as a submission exists."""
     try:
-        # Check in either table
-        s_row, used_table = _select_one_by_eq_any(PRIMARY_SUBMISSIONS, FALLBACK_SUBMISSIONS, 'id', submission_id)
-        exists = bool(s_row)
-        logging.info(f"Quote check against table: {used_table} -> exists={exists}")
-        return QuoteStatus(quote_exists=exists)
+        res = supabase.table(SUBMISSIONS_TABLE).select('id').eq('id', submission_id).execute()
+        return QuoteStatus(quote_exists=bool(res.data))
     except Exception as e:
         logging.error(f"Error checking quote status: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 @api_router.get("/quotes/{submission_id}", response_model=Quote)
 async def get_quote(submission_id: str):
-    """Construct a quote with rigid values and dynamic images from address.
-    Falls back to computing on-the-fly even if no quotes row exists.
-    """
     try:
-        # Fetch submission details from either table
-        s_row, s_table = _select_one_by_eq_any(PRIMARY_SUBMISSIONS, FALLBACK_SUBMISSIONS, 'id', submission_id)
-        if not s_row:
+        s_res = supabase.table(SUBMISSIONS_TABLE).select('*').eq('id', submission_id).execute()
+        if not s_res.data:
             raise HTTPException(status_code=404, detail="Submission not found")
-        submission = s_row
+        submission = s_res.data[0]
 
-        # Try to load an existing quote row if any (either table)
-        q_row, q_table = _select_one_by_eq_any(PRIMARY_QUOTES, FALLBACK_QUOTES, 'submission_id', submission_id)
+        # Try to load an existing quote row if any
+        quote_row = {}
+        try:
+            q_res = supabase.table(QUOTES_TABLE).select('*').eq('submission_id', submission_id).execute()
+            if q_res.data:
+                quote_row = q_res.data[0]
+        except Exception as e:
+            logging.info(f"Reading quotes table failed (non-fatal): {e}")
 
-        # Build map URLs (prefer any stored values, else compute)
-        stored_sat = q_row.get('satellite_view_url') if q_row else None
-        stored_street = q_row.get('street_view_url') if q_row else None
+        stored_sat = quote_row.get('satellite_view_url') if quote_row else None
+        stored_street = quote_row.get('street_view_url') if quote_row else None
         static_map, street_view = _maps_urls_for_address(submission.get('address', ''))
         satellite_url = stored_sat or static_map
         street_url = stored_street or street_view
 
-        # Construct rigid values
-        current_monthly_bill = float(RIGID_CURRENT_BILL)
-        estimated_monthly_bill = float(RIGID_ESTIMATED_SOLAR_BILL)
-        monthly_savings = float(RIGID_MONTHLY_SAVINGS)
-        annual_savings = float(RIGID_ANNUAL_SAVINGS)
-        savings_percentage = float(RIGID_SAVINGS_PERCENT)
-
-        created_at = _parse_dt((q_row or {}).get('created_at')) if q_row else datetime.now(timezone.utc)
+        created_at = _parse_dt((quote_row or {}).get('created_at')) if quote_row else datetime.now(timezone.utc)
 
         mapped = Quote(
-            id=str((q_row or {}).get('id') or uuid.uuid4()),
+            id=str((quote_row or {}).get('id') or uuid.uuid4()),
             submission_id=submission_id,
             name=submission.get('name', 'Valued Customer'),
             satellite_view_url=satellite_url,
             street_view_url=street_url,
-            current_monthly_bill=current_monthly_bill,
-            estimated_monthly_bill=estimated_monthly_bill,
-            monthly_savings=monthly_savings,
-            annual_savings=annual_savings,
-            savings_percentage=savings_percentage,
+            current_monthly_bill=float(RIGID_CURRENT_BILL),
+            estimated_monthly_bill=float(RIGID_ESTIMATED_SOLAR_BILL),
+            monthly_savings=float(RIGID_MONTHLY_SAVINGS),
+            annual_savings=float(RIGID_ANNUAL_SAVINGS),
+            savings_percentage=float(RIGID_SAVINGS_PERCENT),
             created_at=created_at,
         )
 
-        # Best-effort persist images to whichever quotes table exists
+        # Best-effort persist images to quotes1
         try:
-            if q_row and q_table:
-                supabase.table(q_table).update({
+            if quote_row:
+                supabase.table(QUOTES_TABLE).update({
                     'satellite_view_url': satellite_url,
                     'street_view_url': street_url,
-                }).eq('id', q_row['id']).execute()
+                }).eq('id', quote_row['id']).execute()
             else:
-                try:
-                    supabase.table(PRIMARY_QUOTES).insert({
-                        'submission_id': submission_id,
-                        'satellite_view_url': satellite_url,
-                        'street_view_url': street_url,
-                    }).execute()
-                except Exception:
-                    supabase.table(FALLBACK_QUOTES).insert({
-                        'submission_id': submission_id,
-                        'satellite_view_url': satellite_url,
-                        'street_view_url': street_url,
-                    }).execute()
+                supabase.table(QUOTES_TABLE).insert({
+                    'submission_id': submission_id,
+                    'satellite_view_url': satellite_url,
+                    'street_view_url': street_url,
+                }).execute()
         except Exception as e:
-            logging.info(f"Non-fatal: could not persist map URLs to quotes table: {e}")
+            logging.info(f"Non-fatal: could not persist map URLs to quotes1: {e}")
 
-        logging.info(f"Quote built from submission table: {s_table}; images saved in: {q_table or 'created'}")
         return mapped
 
     except HTTPException:
@@ -302,19 +242,20 @@ async def get_quote(submission_id: str):
 @api_router.get("/submissions/{submission_id}", response_model=Submission)
 async def get_submission(submission_id: str):
     try:
-        s_row, used_table = _select_one_by_eq_any(PRIMARY_SUBMISSIONS, FALLBACK_SUBMISSIONS, 'id', submission_id)
-        if not s_row:
+        result = supabase.table(SUBMISSIONS_TABLE).select('*').eq('id', submission_id).execute()
+        if not result.data:
             raise HTTPException(status_code=404, detail="Submission not found")
-        submission_dt = _parse_dt(s_row.get('created_at'))
+
+        row = result.data[0]
+        submission_dt = _parse_dt(row.get('created_at'))
         clean = {
-            'id': s_row['id'],
-            'prospect_slug': s_row.get('prospect_slug', 'solar-partner'),
-            'name': s_row.get('name'),
-            'address': s_row.get('address'),
-            'property_type': s_row.get('property_type', 'residential'),
+            'id': row['id'],
+            'prospect_slug': row.get('prospect_slug', 'solar-partner'),
+            'name': row.get('name'),
+            'address': row.get('address'),
+            'property_type': row.get('property_type', 'residential'),
             'created_at': submission_dt,
         }
-        logging.info(f"Submission fetched from table: {used_table}")
         return Submission(**clean)
 
     except HTTPException:

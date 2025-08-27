@@ -102,65 +102,48 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-user_problem_statement: "Replace webhook with direct image generation from address; only Name, Address, Property Type in form; dynamic images only, rest rigid; make quote green, bigger images, no logo; make loading fast with progress bar."
+user_problem_statement: "Replace webhook with direct image generation; minimal form; dynamic images only; green quote; fast loading; always use submissions1 (and quotes1)."
 
 backend:
-  - task: "Submission insert fixed to satisfy Supabase NOT NULL columns (defaults for email/phone/roof_size/monthly_bill)"
+  - task: "Lock to submissions1/quotes1 only; remove fallbacks; keep safe defaults for NOT NULL columns"
     implemented: true
-    working: true
+    working: NA
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "critical"
-    needs_retesting: false
+    needs_retesting: true
     status_history:
       - working: NA
         agent: "main"
-        comment: "Added safe defaults so minimal front-end form still inserts into submissions1 with NOT NULL constraints."
-      - working: true
-        agent: "testing"
-        comment: "✅ VERIFIED: POST /api/submissions with minimal data {name:'Form Check', address:'1600 Amphitheatre Parkway, Mountain View, CA', property_type:'residential', prospect_slug:'solar-partner'} returned 200 with submission_id: 45055d1a-6dd9-4f86-90f5-da8d9be9feb9. GET /api/submissions/{id} returned 200 with all required fields. Server logs confirm HTTP/2 201 Created to Supabase submissions1. GET /api/quotes/{id} returned 200 with Google Maps URLs. All tests passed (4/4). Minor: quotes1 table has schema issues with satellite_view_url column but this is non-fatal and doesn't affect core functionality."
+        comment: "All reads/writes target submissions1 and quotes1 exclusively; failures on quotes1 are non-fatal."
 
 frontend:
-  - task: "Green theme on quote page (consistent, no logo)"
+  - task: "Green theme + fast loading (already done)"
     implemented: true
     working: NA
-    file: "/app/frontend/src/components/QuotePage.jsx"
+    file: "/app/frontend/src/components"
     stuck_count: 0
     priority: "high"
     needs_retesting: false
     status_history:
       - working: NA
         agent: "main"
-        comment: "Savings section converted to green, larger images, consistent styling."
-
-  - task: "Super fast loading screen with progress bar (instant-ish)"
-    implemented: true
-    working: NA
-    file: "/app/frontend/src/components/LoadingPage.jsx"
-    stuck_count: 0
-    priority: "high"
-    needs_retesting: false
-    status_history:
-      - working: NA
-        agent: "main"
-        comment: "Rewrote loading to prefetch /quotes, RAF progress to 100 in ~0.5–0.9s, immediate navigation when ready."
+        comment: "No changes in this step."
 
 metadata:
   created_by: "main_agent"
   version: "1.0"
-  test_sequence: 5
+  test_sequence: 6
   run_ui: false
 
 test_plan:
   current_focus:
-    - "Backend: verify POST /api/submissions inserts successfully with minimal fields"
-    - "Backend: ensure logs show 201 from Supabase and response.success true"
+    - "Backend: verify POST /api/submissions inserts into submissions1"
+    - "Backend: ensure GETs read from submissions1 only"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
 
 agent_communication:
   - agent: "main"
-    message: "Please run backend tests to confirm minimal submission now inserts into Supabase even with NOT NULL columns."
-  - agent: "testing"
-    message: "✅ Backend testing COMPLETED successfully. All critical functionality verified: 1) POST /api/submissions works with minimal fields and returns 200 + submission_id, 2) Server logs show HTTP/2 201 Created to Supabase submissions1, 3) GET /api/submissions/{id} returns 200 with all fields, 4) GET /api/quotes/{id} returns 200 with Google Maps URLs. The Supabase integration is working perfectly. Minor schema issue with quotes1 table is non-fatal and doesn't affect core functionality."
+    message: "Please re-run backend tests to confirm inserts land in submissions1 and reads are from submissions1 only."
