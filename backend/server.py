@@ -116,7 +116,7 @@ async def create_submission(submission_data: SubmissionCreate):
 async def check_quote_status(submission_id: str):
     try:
         # Check if quote exists for this submission_id
-        result = supabase.table('quotes').select('*').eq('submission_id', submission_id).execute()
+        result = supabase.table('quotes1').select('*').eq('submission_id', submission_id).execute()
         
         if result.data and len(result.data) > 0:
             quote_data = result.data[0]
