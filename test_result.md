@@ -101,3 +101,61 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: "Users cannot see quotes after submitting the form. Fix backend issues so quote polling works and quote page loads with expected fields."
+
+backend:
+  - task: "Harden /api/quotes/check to avoid schema validation errors and just return existence"
+    implemented: true
+    working: NA
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: NA
+        agent: "main"
+        comment: "Updated endpoint to only return quote_exists based on quotes1 table; no Quote parsing."
+
+  - task: "Enrich /api/quotes/{submission_id} by joining submissions1 and quotes1 and deriving missing fields"
+    implemented: true
+    working: NA
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: NA
+        agent: "main"
+        comment: "Added robust mapping and fallbacks (derive monthly/annual savings, handle missing images, parse created_at)."
+
+frontend:
+  - task: "Submit form and poll for quote, then render quote page"
+    implemented: true
+    working: NA
+    file: "/app/frontend/src/components"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+      - working: NA
+        agent: "main"
+        comment: "No frontend changes yet. Will test after backend passes."
+
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 1
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Harden /api/quotes/check"
+    - "Enrich /api/quotes/{submission_id}"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+  - agent: "main"
+    message: "Implemented backend fixes for quote endpoints. Please run backend smoke tests: (1) GET /api, (2) POST /api/submissions (expect success), (3) GET /api/submissions/{id}, (4) GET /api/quotes/check/{id} (should be 200 with quote_exists false initially), (5) GET /api/quotes/{id} should be 404 until quote exists."
