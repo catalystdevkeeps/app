@@ -50,7 +50,7 @@ def test_and_create_data():
             'annual_savings': 3200.0
         }
         
-        quote_result = supabase.table('quotes').insert(test_quote).execute()
+        quote_result = supabase.table('quotes1').insert(test_quote).execute()
         print("✅ Test quote created successfully!")
         print(f"Quote data: {quote_result.data}")
         
