@@ -102,50 +102,33 @@ const LoadingPage = () => {
   }
 
   return (
-    <div className="loading-container">
-      <div className="loading-card">
-        <div className="loading-spinner"></div>
+    <div className="solar-loading-container">
+      <div className="solar-loading-card">
+        <div className="solar-loading-spinner"></div>
         
-        <h1 className="loading-title">Creating Your Solar Quote</h1>
+        <h1 className="solar-loading-title">Creating Your Solar Quote</h1>
         
-        <p className="loading-message">
+        <p className="solar-loading-message">
           {loadingMessages[currentMessage]}
         </p>
 
-        <div className="progress-bar">
+        <div className="solar-progress-bar">
           <div 
-            className="progress-fill" 
+            className="solar-progress-fill" 
             style={{ width: `${Math.min(progress, 100)}%` }}
           ></div>
         </div>
         
-        <p style={{ 
-          fontSize: '0.9rem', 
-          opacity: '0.8',
-          marginBottom: '1rem'
-        }}>
+        <p className="solar-progress-text">
           {Math.round(progress)}% Complete
         </p>
 
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: '0.85rem',
-          opacity: '0.7',
-          marginTop: '1rem'
-        }}>
+        <div className="solar-progress-details">
           <span>Time: {timeElapsed}s</span>
           <span>Submission: {submissionId?.slice(-8)}</span>
         </div>
 
-        <div style={{
-          marginTop: '2rem',
-          padding: '1rem',
-          background: 'rgba(255, 255, 255, 0.1)',
-          borderRadius: '12px',
-          fontSize: '0.9rem',
-          opacity: '0.9'
-        }}>
+        <div className="solar-loading-tip">
           <p>💡 Did you know?</p>
           <p>The average household can save $20,000+ over 20 years with solar energy!</p>
         </div>
