@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { User, Mail, Phone, MapPin, DollarSign, Home, Zap } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -68,7 +69,10 @@ const SolarQuoteForm = () => {
     <div className="solar-form-container">
       <div className="form-card">
         <div className="form-header">
-          <h1 className="form-title">☀️ Get Your Solar Quote</h1>
+          <div className="solar-icon">
+            <Zap size={28} />
+          </div>
+          <h1 className="form-title">Get Your Solar Quote</h1>
           <p className="form-subtitle">
             Discover how much you can save with solar energy. Get your personalized quote in minutes!
           </p>
@@ -80,9 +84,10 @@ const SolarQuoteForm = () => {
             border: '1px solid rgba(239, 68, 68, 0.2)',
             color: '#dc2626',
             padding: '1rem',
-            borderRadius: '12px',
+            borderRadius: '8px',
             marginBottom: '1.5rem',
-            textAlign: 'center'
+            textAlign: 'center',
+            fontSize: '0.9rem'
           }}>
             {error}
           </div>
@@ -90,7 +95,10 @@ const SolarQuoteForm = () => {
 
         <form onSubmit={handleSubmit} className="form-grid">
           <div className="form-group">
-            <label className="form-label" htmlFor="name">Full Name *</label>
+            <label className="form-label" htmlFor="name">
+              <User className="form-label-icon" size={18} />
+              Full Name *
+            </label>
             <input
               id="name"
               name="name"
@@ -104,7 +112,10 @@ const SolarQuoteForm = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="email">Email Address *</label>
+            <label className="form-label" htmlFor="email">
+              <Mail className="form-label-icon" size={18} />
+              Email Address *
+            </label>
             <input
               id="email"
               name="email"
@@ -118,7 +129,10 @@ const SolarQuoteForm = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="phone">Phone Number</label>
+            <label className="form-label" htmlFor="phone">
+              <Phone className="form-label-icon" size={18} />
+              Phone Number
+            </label>
             <input
               id="phone"
               name="phone"
@@ -131,7 +145,10 @@ const SolarQuoteForm = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="address">Property Address *</label>
+            <label className="form-label" htmlFor="address">
+              <MapPin className="form-label-icon" size={18} />
+              Property Address *
+            </label>
             <input
               id="address"
               name="address"
@@ -145,7 +162,10 @@ const SolarQuoteForm = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="monthly_bill">Monthly Electric Bill ($) *</label>
+            <label className="form-label" htmlFor="monthly_bill">
+              <DollarSign className="form-label-icon" size={18} />
+              Monthly Electric Bill ($) *
+            </label>
             <input
               id="monthly_bill"
               name="monthly_bill"
@@ -161,7 +181,10 @@ const SolarQuoteForm = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="roof_size">Estimated Roof Size (sq ft)</label>
+            <label className="form-label" htmlFor="roof_size">
+              <Home className="form-label-icon" size={18} />
+              Estimated Roof Size (sq ft)
+            </label>
             <input
               id="roof_size"
               name="roof_size"
@@ -175,7 +198,10 @@ const SolarQuoteForm = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="property_type">Property Type</label>
+            <label className="form-label" htmlFor="property_type">
+              <Home className="form-label-icon" size={18} />
+              Property Type
+            </label>
             <select
               id="property_type"
               name="property_type"
@@ -183,9 +209,9 @@ const SolarQuoteForm = () => {
               onChange={handleChange}
               className="form-select"
             >
-              <option value="residential">Residential</option>
-              <option value="commercial">Commercial</option>
-              <option value="industrial">Industrial</option>
+              <option value="residential">🏠 Residential</option>
+              <option value="commercial">🏢 Commercial</option>
+              <option value="industrial">🏭 Industrial</option>
             </select>
           </div>
 
@@ -193,34 +219,37 @@ const SolarQuoteForm = () => {
             type="submit"
             disabled={isSubmitting}
             className="submit-btn"
-            style={{ gridColumn: '1 / -1' }}
           >
             {isSubmitting ? (
-              <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
+              <>
                 <div style={{
-                  width: '20px',
-                  height: '20px',
+                  width: '18px',
+                  height: '18px',
                   border: '2px solid rgba(255, 255, 255, 0.3)',
                   borderTop: '2px solid #ffffff',
                   borderRadius: '50%',
                   animation: 'spin 1s linear infinite'
                 }}></div>
                 Submitting...
-              </span>
+              </>
             ) : (
-              '⚡ Get My Solar Quote'
+              <>
+                <Zap size={18} />
+                Get My Solar Quote
+              </>
             )}
           </button>
         </form>
 
-        <div style={{
-          textAlign: 'center',
-          marginTop: '1.5rem',
-          fontSize: '0.9rem',
-          color: '#6b7280'
-        }}>
-          <p>🔒 Your information is secure and will never be shared</p>
-          <p>📞 No spam calls - we respect your privacy</p>
+        <div className="form-footer">
+          <div className="form-footer-item">
+            <span className="form-footer-icon">🔒</span>
+            Your information is secure
+          </div>
+          <div className="form-footer-item">
+            <Zap className="form-footer-icon" size={16} />
+            Free solar consultation
+          </div>
         </div>
       </div>
     </div>
