@@ -53,14 +53,12 @@ const LoadingPage = () => {
       try {
         const response = await axios.get(`${API}/quotes/check/${submissionId}`);
         
-        if (response.data.quote_exists && response.data.quote) {
-          console.log('Quote found:', response.data.quote);
+        if (response.data.quote_exists) {
+          console.log('Quote found:', response.data);
           clearInterval(progressInterval);
           clearInterval(timeInterval);
           clearInterval(messageInterval);
           setProgress(100);
-          
-          // Small delay for visual feedback
           setTimeout(() => {
             navigate(`/${prospectSlug}/quote/${submissionId}`);
           }, 1000);
