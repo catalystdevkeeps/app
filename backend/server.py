@@ -119,18 +119,18 @@ async def root():
 async def create_submission(submission_data: SubmissionCreate):
     try:
         # Create submission with UUID
-        submission_dict = submission_data.model_dump()
+        original_dict = submission_data.model_dump()
         # Only keep the fields we care about now
         submission_dict = {
             'id': str(uuid.uuid4()),
-            'prospect_slug': submission_dict.get('prospect_slug', 'solar-partner'),
-            'name': submission_dict['name'],
-            'email': submission_dict.get('email', 'noemail@example.com'),  # Default email for minimal submissions
-            'phone': submission_dict.get('phone', '000-000-0000'),  # Default phone for minimal submissions
-            'address': submission_dict['address'],
-            'roof_size': submission_dict.get('roof_size', 2000.0),  # Default roof size
-            'monthly_bill': submission_dict.get('monthly_bill', 130.0),  # Default monthly bill
-            'property_type': submission_dict.get('property_type', 'residential'),
+            'prospect_slug': original_dict.get('prospect_slug', 'solar-partner'),
+            'name': original_dict['name'],
+            'email': original_dict.get('email') or 'noemail@example.com',  # Default email for minimal submissions
+            'phone': original_dict.get('phone') or '000-000-0000',  # Default phone for minimal submissions
+            'address': original_dict['address'],
+            'roof_size': original_dict.get('roof_size') or 2000.0,  # Default roof size
+            'monthly_bill': original_dict.get('monthly_bill') or 130.0,  # Default monthly bill
+            'property_type': original_dict.get('property_type', 'residential'),
             'created_at': datetime.now(timezone.utc).isoformat(),
         }
 
