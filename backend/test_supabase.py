@@ -56,9 +56,9 @@ def test_and_create_data():
         
         print(f"\n🎉 Success! Both tables exist and working properly.")
         print(f"\n🔗 Test your application with these URLs:")
-        print(f"📝 Form: https://solarbolt.preview.emergentagent.com/")
-        print(f"⏳ Loading: https://solarbolt.preview.emergentagent.com/loading?submission_id={test_submission_id}&prospect_slug=solar-partner")
-        print(f"📋 Quote: https://solarbolt.preview.emergentagent.com/solar-partner/quote/{test_submission_id}")
+        print(f"📝 Form: https://green-solar-design.preview.emergentagent.com/")
+        print(f"⏳ Loading: https://green-solar-design.preview.emergentagent.com/loading?submission_id={test_submission_id}&prospect_slug=solar-partner")
+        print(f"📋 Quote: https://green-solar-design.preview.emergentagent.com/solar-partner/quote/{test_submission_id}")
         
         return test_submission_id
         
