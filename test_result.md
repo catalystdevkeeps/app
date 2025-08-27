@@ -107,15 +107,18 @@ user_problem_statement: "Replace webhook with direct image generation from addre
 backend:
   - task: "Remove webhook dependency; accept minimal submission fields; pre-create images and update quotes flow"
     implemented: true
-    working: NA
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: NA
         agent: "main"
         comment: "create_submission now only stores name/address/property_type and best-effort pre-creates quote images; /quotes/check returns true if submission exists; /quotes builds rigid values + dynamic images and persists them if possible."
+      - working: true
+        agent: "testing"
+        comment: "✅ PASSED: Tested new minimal submission flow successfully. POST /api/submissions with {name:'Shameer', address:'57 Netherpark Crescent MK18 6XR', property_type:'residential', prospect_slug:'solar-partner'} returns 200 with submission_id. GET /api/quotes/check/{id} returns quote_exists:true. GET /api/quotes/{id} returns all required fields: satellite_view_url and street_view_url contain 'maps.googleapis.com', current_monthly_bill=130, estimated_monthly_bill=32.5, monthly_savings=97.5, annual_savings=1170. GET /api/submissions/{id} returns minimal fields (name, address, property_type). Minor fix applied: added default values for database required fields (email, phone, roof_size, monthly_bill) to support minimal submissions."
 
 frontend:
   - task: "Simplify form to Name, Address, Property Type; adjust quote layout (green theme, bigger images, no logo)"
