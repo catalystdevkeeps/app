@@ -54,11 +54,14 @@ class Submission(BaseModel):
 class Quote(BaseModel):
     id: str
     submission_id: str
-    system_size_kw: float
-    estimated_savings: float
-    payback_years: float
-    installation_cost: Optional[float] = None
-    annual_savings: Optional[float] = None
+    name: str
+    satellite_view_url: str
+    street_view_url: str
+    current_monthly_bill: float
+    estimated_monthly_bill: float
+    monthly_savings: float
+    annual_savings: float
+    savings_percentage: float
     created_at: datetime
 
 class QuoteStatus(BaseModel):
