@@ -155,6 +155,156 @@ class SolarQuoteAPITester:
             422  # Validation error
         )
 
+def test_minimal_submission_flow():
+    """Test the new minimal submission flow as specified in review request"""
+    print("🚀 Testing New Minimal Submission Flow")
+    print("=" * 60)
+    
+    tester = SolarQuoteAPITester()
+    
+    # Step 1: POST /api/submissions with minimal data
+    print("\n1️⃣ Testing Minimal Submission Creation...")
+    test_data = {
+        "name": "Shameer",
+        "address": "57 Netherpark Crescent MK18 6XR",
+        "property_type": "residential",
+        "prospect_slug": "solar-partner"
+    }
+    
+    success, response = tester.run_test(
+        "Create Minimal Submission",
+        "POST",
+        "submissions",
+        200,
+        data=test_data
+    )
+    
+    if not success or 'submission_id' not in response:
+        print("❌ Minimal submission creation failed. Stopping tests.")
+        return 1
+    
+    submission_id = response['submission_id']
+    print(f"   ✅ Created submission ID: {submission_id}")
+    
+    # Step 2: GET /api/quotes/check/{submission_id} should return quote_exists: true
+    print("\n2️⃣ Testing Quote Status Check...")
+    success, response = tester.run_test(
+        f"Check Quote Status ({submission_id[:8]}...)",
+        "GET",
+        f"quotes/check/{submission_id}",
+        200
+    )
+    
+    if not success:
+        print("❌ Quote status check failed. Stopping tests.")
+        return 1
+    
+    if response.get('quote_exists') != True:
+        print(f"❌ Expected quote_exists: true, got: {response.get('quote_exists')}")
+        return 1
+    print("   ✅ Quote exists confirmed: true")
+    
+    # Step 3: GET /api/quotes/{submission_id} should return quote with specific fields
+    print("\n3️⃣ Testing Quote Retrieval with Required Fields...")
+    success, response = tester.run_test(
+        f"Get Quote ({submission_id[:8]}...)",
+        "GET",
+        f"quotes/{submission_id}",
+        200
+    )
+    
+    if not success:
+        print("❌ Quote retrieval failed. Stopping tests.")
+        return 1
+    
+    print(f"   ✅ Quote Response: {json.dumps(response, indent=2)}")
+    
+    # Verify specific required fields and values
+    validation_errors = []
+    
+    # Check satellite_view_url contains 'maps.googleapis.com'
+    if 'satellite_view_url' not in response:
+        validation_errors.append("Missing satellite_view_url")
+    elif 'maps.googleapis.com' not in response['satellite_view_url']:
+        validation_errors.append(f"satellite_view_url doesn't contain 'maps.googleapis.com': {response['satellite_view_url']}")
+    
+    # Check street_view_url contains 'maps.googleapis.com'
+    if 'street_view_url' not in response:
+        validation_errors.append("Missing street_view_url")
+    elif 'maps.googleapis.com' not in response['street_view_url']:
+        validation_errors.append(f"street_view_url doesn't contain 'maps.googleapis.com': {response['street_view_url']}")
+    
+    # Check current_monthly_bill = 130
+    if response.get('current_monthly_bill') != 130:
+        validation_errors.append(f"Expected current_monthly_bill=130, got: {response.get('current_monthly_bill')}")
+    
+    # Check estimated_monthly_bill = 32.5
+    if response.get('estimated_monthly_bill') != 32.5:
+        validation_errors.append(f"Expected estimated_monthly_bill=32.5, got: {response.get('estimated_monthly_bill')}")
+    
+    # Check monthly_savings ≈ 97.5
+    monthly_savings = response.get('monthly_savings')
+    if monthly_savings is None or abs(monthly_savings - 97.5) > 0.1:
+        validation_errors.append(f"Expected monthly_savings≈97.5, got: {monthly_savings}")
+    
+    # Check annual_savings = 1170
+    if response.get('annual_savings') != 1170:
+        validation_errors.append(f"Expected annual_savings=1170, got: {response.get('annual_savings')}")
+    
+    if validation_errors:
+        print("❌ Quote validation failed:")
+        for error in validation_errors:
+            print(f"   - {error}")
+        return 1
+    
+    print("   ✅ All required quote fields validated successfully:")
+    print(f"      - satellite_view_url: {response['satellite_view_url'][:50]}...")
+    print(f"      - street_view_url: {response['street_view_url'][:50]}...")
+    print(f"      - current_monthly_bill: {response['current_monthly_bill']}")
+    print(f"      - estimated_monthly_bill: {response['estimated_monthly_bill']}")
+    print(f"      - monthly_savings: {response['monthly_savings']}")
+    print(f"      - annual_savings: {response['annual_savings']}")
+    
+    # Step 4: GET /api/submissions/{submission_id} should return minimal fields
+    print("\n4️⃣ Testing Submission Retrieval with Minimal Fields...")
+    success, response = tester.run_test(
+        f"Get Submission ({submission_id[:8]}...)",
+        "GET",
+        f"submissions/{submission_id}",
+        200
+    )
+    
+    if not success:
+        print("❌ Submission retrieval failed. Stopping tests.")
+        return 1
+    
+    # Verify minimal fields are present
+    expected_fields = ['name', 'address', 'property_type']
+    missing_fields = []
+    for field in expected_fields:
+        if field not in response:
+            missing_fields.append(field)
+    
+    if missing_fields:
+        print(f"❌ Missing required submission fields: {missing_fields}")
+        return 1
+    
+    print("   ✅ All required submission fields present:")
+    print(f"      - name: {response['name']}")
+    print(f"      - address: {response['address']}")
+    print(f"      - property_type: {response['property_type']}")
+    
+    # Print final results
+    print("\n" + "=" * 60)
+    print(f"📊 Test Results: {tester.tests_passed}/{tester.tests_run} tests passed")
+    
+    if tester.tests_passed == tester.tests_run:
+        print("🎉 New Minimal Submission Flow Test PASSED!")
+        return 0
+    else:
+        print(f"⚠️  {tester.tests_run - tester.tests_passed} tests failed")
+        return 1
+
 def test_end_to_end_flow():
     """Test the specific end-to-end flow with seeded test data"""
     print("🚀 Testing End-to-End Flow with Seeded Test Data")
