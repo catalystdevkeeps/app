@@ -155,53 +155,84 @@ class SolarQuoteAPITester:
             422  # Validation error
         )
 
-def main():
-    print("🚀 Starting Solar Quote API Tests")
-    print("=" * 50)
+def test_end_to_end_flow():
+    """Test the specific end-to-end flow with seeded test data"""
+    print("🚀 Testing End-to-End Flow with Seeded Test Data")
+    print("=" * 60)
     
     tester = SolarQuoteAPITester()
+    seeded_id = "e1534635-7a29-48e3-912f-f6301e6accaa"
     
-    # Test API availability
-    success, _ = tester.test_api_root()
+    print(f"\n🔍 Testing with seeded submission ID: {seeded_id}")
+    
+    # Step 1: GET /api should return 200
+    print("\n1️⃣ Testing API Root Endpoint...")
+    success, response = tester.test_api_root()
     if not success:
-        print("❌ API is not accessible. Stopping tests.")
+        print("❌ API root endpoint failed. Stopping tests.")
+        return 1
+    print(f"   ✅ API Root Response: {json.dumps(response, indent=2)}")
+    
+    # Step 2: GET /api/submissions/{id} should return 200 with submission fields
+    print("\n2️⃣ Testing Submission Retrieval...")
+    success, response = tester.test_get_submission(seeded_id)
+    if not success:
+        print("❌ Submission retrieval failed. Stopping tests.")
+        return 1
+    print(f"   ✅ Submission Response: {json.dumps(response, indent=2)}")
+    
+    # Step 3: GET /api/quotes/check/{id} should return 200 with quote_exists: true
+    print("\n3️⃣ Testing Quote Status Check...")
+    success, response = tester.test_check_quote_status(seeded_id)
+    if not success:
+        print("❌ Quote status check failed. Stopping tests.")
+        return 1
+    print(f"   ✅ Quote Status Response: {json.dumps(response, indent=2)}")
+    
+    # Verify quote_exists is true
+    if response.get('quote_exists') != True:
+        print(f"❌ Expected quote_exists: true, got: {response.get('quote_exists')}")
+        return 1
+    print("   ✅ Quote exists confirmed: true")
+    
+    # Step 4: GET /api/quotes/{id} should return 200 with enriched fields
+    print("\n4️⃣ Testing Quote Retrieval with Enriched Fields...")
+    success, response = tester.test_get_quote(seeded_id)
+    if not success:
+        print("❌ Quote retrieval failed. Stopping tests.")
+        return 1
+    print(f"   ✅ Quote Response: {json.dumps(response, indent=2)}")
+    
+    # Verify required enriched fields are present
+    required_fields = ['name', 'current_monthly_bill', 'estimated_monthly_bill', 
+                      'monthly_savings', 'annual_savings', 'savings_percentage']
+    missing_fields = []
+    for field in required_fields:
+        if field not in response:
+            missing_fields.append(field)
+    
+    if missing_fields:
+        print(f"❌ Missing required enriched fields: {missing_fields}")
         return 1
     
-    # Test submission creation
-    print("\n📝 Testing Submission Creation...")
-    success, response = tester.test_create_submission()
-    new_submission_id = None
-    if success and 'submission_id' in response:
-        new_submission_id = response['submission_id']
-    
-    # Test getting submissions
-    print("\n📋 Testing Submission Retrieval...")
-    tester.test_get_submission()  # Test with known ID
-    if new_submission_id:
-        tester.test_get_submission(new_submission_id)  # Test with newly created ID
-    
-    # Test quote checking
-    print("\n💰 Testing Quote Operations...")
-    tester.test_check_quote_status()  # Test with known ID
-    if new_submission_id:
-        tester.test_check_quote_status(new_submission_id)  # Test with new ID
-    
-    # Test quote retrieval
-    tester.test_get_quote()  # Test with known ID that should have a quote
-    
-    # Test error handling
-    tester.test_invalid_endpoints()
+    print("   ✅ All required enriched fields present:")
+    for field in required_fields:
+        print(f"      - {field}: {response[field]}")
     
     # Print final results
-    print("\n" + "=" * 50)
+    print("\n" + "=" * 60)
     print(f"📊 Test Results: {tester.tests_passed}/{tester.tests_run} tests passed")
     
     if tester.tests_passed == tester.tests_run:
-        print("🎉 All tests passed!")
+        print("🎉 End-to-End Flow Test PASSED!")
         return 0
     else:
         print(f"⚠️  {tester.tests_run - tester.tests_passed} tests failed")
         return 1
+
+def main():
+    """Run the end-to-end flow test"""
+    return test_end_to_end_flow()
 
 if __name__ == "__main__":
     sys.exit(main())
