@@ -151,3 +151,5 @@ test_plan:
 agent_communication:
   - agent: "main"
     message: "Implemented new no-webhook flow. Please run backend tests: POST /api/submissions with {name,address,property_type}; then GET /api/quotes/check/{id} should be true; GET /api/quotes/{id} should include satellite_view_url and street_view_url with Google Maps URLs and rigid savings values."
+  - agent: "testing"
+    message: "✅ Backend testing COMPLETED successfully. All specified API endpoints working correctly. The new minimal submission flow works as expected: 1) POST /api/submissions accepts minimal fields and returns submission_id, 2) GET /api/quotes/check/{id} returns quote_exists:true, 3) GET /api/quotes/{id} returns all required fields with correct values and Google Maps URLs, 4) GET /api/submissions/{id} returns minimal fields. Applied minor fix for database compatibility by adding default values for required fields. Backend is ready for production."
