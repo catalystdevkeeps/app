@@ -141,9 +141,9 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Backend: verify new flow /api/submissions works with minimal fields"
-    - "Backend: /api/quotes/check returns true after submission"
-    - "Backend: /api/quotes/{id} returns rigid numbers and dynamic image URLs"
+    - "Backend: verify new flow /api/submissions works with minimal fields" # ✅ COMPLETED
+    - "Backend: /api/quotes/check returns true after submission" # ✅ COMPLETED
+    - "Backend: /api/quotes/{id} returns rigid numbers and dynamic image URLs" # ✅ COMPLETED
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
