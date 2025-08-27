@@ -89,9 +89,9 @@ def create_tables():
         print("✅ Test quote created")
         
         print(f"\n🔗 Test URLs:")
-        print(f"Form: https://green-solar-design.preview.emergentagent.com/")
-        print(f"Loading: https://green-solar-design.preview.emergentagent.com/loading?submission_id={test_submission_id}&prospect_slug=solar-partner")
-        print(f"Quote: https://green-solar-design.preview.emergentagent.com/solar-partner/quote/{test_submission_id}")
+        print(f"Form: https://problem-repair.preview.emergentagent.com/")
+        print(f"Loading: https://problem-repair.preview.emergentagent.com/loading?submission_id={test_submission_id}&prospect_slug=solar-partner")
+        print(f"Quote: https://problem-repair.preview.emergentagent.com/solar-partner/quote/{test_submission_id}")
         
     except Exception as e:
         print(f"❌ Error creating tables: {e}")
