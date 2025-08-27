@@ -162,11 +162,11 @@ def test_minimal_submission_flow():
     
     tester = SolarQuoteAPITester()
     
-    # Step 1: POST /api/submissions with minimal data
+    # Step 1: POST /api/submissions with minimal data (as per review request)
     print("\n1️⃣ Testing Minimal Submission Creation...")
     test_data = {
-        "name": "Shameer",
-        "address": "57 Netherpark Crescent MK18 6XR",
+        "name": "Form Check",
+        "address": "1600 Amphitheatre Parkway, Mountain View, CA",
         "property_type": "residential",
         "prospect_slug": "solar-partner"
     }
