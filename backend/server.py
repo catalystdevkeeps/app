@@ -1,56 +1,173 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Optional
 import uuid
-from datetime import datetime
-
+from datetime import datetime, timezone
+from supabase import create_client, Client
+import httpx
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+# Supabase connection
+supabase_url = os.environ['SUPABASE_URL']
+supabase_key = os.environ['SUPABASE_KEY']
+supabase: Client = create_client(supabase_url, supabase_key)
 
-# Create the main app without a prefix
+# n8n webhook URL
+n8n_webhook_url = os.environ['N8N_WEBHOOK_URL']
+
+# Create the main app
 app = FastAPI()
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
-
 # Define Models
-class StatusCheck(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+class SubmissionCreate(BaseModel):
+    prospect_slug: str = Field(default="solar-partner")
+    name: str
+    email: str
+    address: str
+    phone: Optional[str] = None
+    roof_size: Optional[float] = None
+    monthly_bill: float
+    property_type: Optional[str] = "residential"
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class Submission(BaseModel):
+    id: str
+    prospect_slug: str
+    name: str
+    email: str
+    address: str
+    phone: Optional[str] = None
+    roof_size: Optional[float] = None
+    monthly_bill: float
+    property_type: Optional[str] = None
+    created_at: datetime
 
-# Add your routes to the router instead of directly to app
+class Quote(BaseModel):
+    id: str
+    submission_id: str
+    system_size_kw: float
+    estimated_savings: float
+    payback_years: float
+    installation_cost: Optional[float] = None
+    annual_savings: Optional[float] = None
+    created_at: datetime
+
+class QuoteStatus(BaseModel):
+    quote_exists: bool
+    quote: Optional[Quote] = None
+
+# API Routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Solar Quote API Ready"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
+@api_router.post("/submissions", response_model=dict)
+async def create_submission(submission_data: SubmissionCreate):
+    try:
+        # Create submission with UUID
+        submission_dict = submission_data.dict()
+        submission_dict['id'] = str(uuid.uuid4())
+        submission_dict['created_at'] = datetime.now(timezone.utc).isoformat()
+        
+        # Insert into Supabase submissions table
+        result = supabase.table('submissions').insert(submission_dict).execute()
+        
+        if not result.data:
+            raise HTTPException(status_code=500, detail="Failed to create submission")
+        
+        submission_id = result.data[0]['id']
+        prospect_slug = result.data[0]['prospect_slug']
+        
+        # Call n8n webhook asynchronously
+        webhook_data = {
+            **submission_dict,
+            "submission_id": submission_id
+        }
+        
+        async with httpx.AsyncClient() as client:
+            try:
+                webhook_response = await client.post(n8n_webhook_url, json=webhook_data, timeout=10.0)
+                logging.info(f"n8n webhook called successfully: {webhook_response.status_code}")
+            except Exception as e:
+                logging.error(f"Failed to call n8n webhook: {str(e)}")
+                # Don't fail the submission if webhook fails
+        
+        return {
+            "success": True,
+            "submission_id": submission_id,
+            "prospect_slug": prospect_slug,
+            "redirect_url": f"/loading?submission_id={submission_id}&prospect_slug={prospect_slug}"
+        }
+        
+    except Exception as e:
+        logging.error(f"Error creating submission: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+@api_router.get("/quotes/check/{submission_id}", response_model=QuoteStatus)
+async def check_quote_status(submission_id: str):
+    try:
+        # Check if quote exists for this submission_id
+        result = supabase.table('quotes').select('*').eq('submission_id', submission_id).execute()
+        
+        if result.data and len(result.data) > 0:
+            quote_data = result.data[0]
+            # Parse datetime string back to datetime object
+            quote_data['created_at'] = datetime.fromisoformat(quote_data['created_at'].replace('Z', '+00:00'))
+            quote = Quote(**quote_data)
+            return QuoteStatus(quote_exists=True, quote=quote)
+        else:
+            return QuoteStatus(quote_exists=False, quote=None)
+            
+    except Exception as e:
+        logging.error(f"Error checking quote status: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+@api_router.get("/quotes/{submission_id}", response_model=Quote)
+async def get_quote(submission_id: str):
+    try:
+        result = supabase.table('quotes').select('*').eq('submission_id', submission_id).execute()
+        
+        if not result.data or len(result.data) == 0:
+            raise HTTPException(status_code=404, detail="Quote not found")
+        
+        quote_data = result.data[0]
+        # Parse datetime string back to datetime object
+        quote_data['created_at'] = datetime.fromisoformat(quote_data['created_at'].replace('Z', '+00:00'))
+        return Quote(**quote_data)
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error getting quote: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+@api_router.get("/submissions/{submission_id}", response_model=Submission)
+async def get_submission(submission_id: str):
+    try:
+        result = supabase.table('submissions').select('*').eq('id', submission_id).execute()
+        
+        if not result.data or len(result.data) == 0:
+            raise HTTPException(status_code=404, detail="Submission not found")
+        
+        submission_data = result.data[0]
+        # Parse datetime string back to datetime object
+        submission_data['created_at'] = datetime.fromisoformat(submission_data['created_at'].replace('Z', '+00:00'))
+        return Submission(**submission_data)
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error getting submission: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -69,7 +186,3 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
