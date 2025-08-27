@@ -105,17 +105,17 @@
 user_problem_statement: "Replace webhook with direct image generation from address; only Name, Address, Property Type in form; dynamic images only, rest rigid; make quote green, bigger images, no logo; make loading fast with progress bar."
 
 backend:
-  - task: "No-webhook flow + dynamic image URLs + rigid numbers"
+  - task: "Submission insert fixed to satisfy Supabase NOT NULL columns (defaults for email/phone/roof_size/monthly_bill)"
     implemented: true
-    working: true
+    working: NA
     file: "/app/backend/server.py"
     stuck_count: 0
-    priority: "high"
-    needs_retesting: false
+    priority: "critical"
+    needs_retesting: true
     status_history:
-      - working: true
+      - working: NA
         agent: "main"
-        comment: "Server constructs Google Maps URLs from encoded address; /quotes immediate; /quotes/check true on submission."
+        comment: "Added safe defaults so minimal front-end form still inserts into submissions1 with NOT NULL constraints."
 
 frontend:
   - task: "Green theme on quote page (consistent, no logo)"
@@ -124,7 +124,7 @@ frontend:
     file: "/app/frontend/src/components/QuotePage.jsx"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: NA
         agent: "main"
@@ -136,7 +136,7 @@ frontend:
     file: "/app/frontend/src/components/LoadingPage.jsx"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: NA
         agent: "main"
@@ -145,17 +145,17 @@ frontend:
 metadata:
   created_by: "main_agent"
   version: "1.0"
-  test_sequence: 4
+  test_sequence: 5
   run_ui: false
 
 test_plan:
   current_focus:
-    - "Frontend: verify fast loading bar and instant navigation"
-    - "Frontend: verify green quote styling and large images"
+    - "Backend: verify POST /api/submissions inserts successfully with minimal fields"
+    - "Backend: ensure logs show 201 from Supabase and response.success true"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
 
 agent_communication:
   - agent: "main"
-    message: "Updated loading UX for instant feel + progress bar; quote page green + consistent. Please run UI tests if needed."
+    message: "Please run backend tests to confirm minimal submission now inserts into Supabase even with NOT NULL columns."

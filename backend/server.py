@@ -120,16 +120,16 @@ async def create_submission(submission_data: SubmissionCreate):
     try:
         # Create submission with UUID
         original_dict = submission_data.model_dump()
-        # Only keep the fields we care about now
+        # Ensure compatibility with existing Supabase columns (provide sensible defaults)
         submission_dict = {
             'id': str(uuid.uuid4()),
             'prospect_slug': original_dict.get('prospect_slug', 'solar-partner'),
             'name': original_dict['name'],
-            'email': original_dict.get('email') or 'noemail@example.com',  # Default email for minimal submissions
-            'phone': original_dict.get('phone') or '000-000-0000',  # Default phone for minimal submissions
+            'email': original_dict.get('email') or 'noemail@example.com',
+            'phone': original_dict.get('phone') or '000-000-0000',
             'address': original_dict['address'],
-            'roof_size': original_dict.get('roof_size') or 2000.0,  # Default roof size
-            'monthly_bill': original_dict.get('monthly_bill') or 130.0,  # Default monthly bill
+            'roof_size': original_dict.get('roof_size') or 2000.0,
+            'monthly_bill': original_dict.get('monthly_bill') or RIGID_CURRENT_BILL,
             'property_type': original_dict.get('property_type', 'residential'),
             'created_at': datetime.now(timezone.utc).isoformat(),
         }
@@ -142,10 +142,9 @@ async def create_submission(submission_data: SubmissionCreate):
         submission_id = result.data[0]['id']
         prospect_slug = result.data[0]['prospect_slug']
 
-        # Optionally pre-create a lightweight quote row to satisfy any external checks (best-effort)
+        # Best-effort create/update map URLs in quotes1 (optional table)
         try:
             static_map, street_view = _maps_urls_for_address(submission_dict['address'])
-            # Attempt to insert images to quotes1 if columns exist; ignore errors if schema differs
             supabase.table('quotes1').insert({
                 'submission_id': submission_id,
                 'satellite_view_url': static_map,
@@ -224,7 +223,7 @@ async def get_quote(submission_id: str):
             created_at=created_at,
         )
 
-        # Best-effort persist images to quotes1 if a row exists or can be created
+        # Best-effort persist images to quotes1
         try:
             if quote_row:
                 supabase.table('quotes1').update({
@@ -257,7 +256,6 @@ async def get_submission(submission_id: str):
 
         submission_data = result.data[0]
         submission_dt = _parse_dt(submission_data.get('created_at'))
-        # Return only the new minimal fields
         clean = {
             'id': submission_data['id'],
             'prospect_slug': submission_data.get('prospect_slug', 'solar-partner'),
