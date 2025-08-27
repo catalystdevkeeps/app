@@ -34,7 +34,7 @@ def test_and_create_data():
             'property_type': 'residential'
         }
         
-        submission_result = supabase.table('submissions').insert(test_submission).execute()
+        submission_result = supabase.table('submissions1').insert(test_submission).execute()
         print("✅ Test submission created successfully!")
         print(f"Submission data: {submission_result.data}")
         
