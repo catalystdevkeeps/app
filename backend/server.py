@@ -134,7 +134,7 @@ async def check_quote_status(submission_id: str):
 @api_router.get("/quotes/{submission_id}", response_model=Quote)
 async def get_quote(submission_id: str):
     try:
-        result = supabase.table('quotes').select('*').eq('submission_id', submission_id).execute()
+        result = supabase.table('quotes1').select('*').eq('submission_id', submission_id).execute()
         
         if not result.data or len(result.data) == 0:
             raise HTTPException(status_code=404, detail="Quote not found")
