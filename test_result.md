@@ -107,15 +107,18 @@ user_problem_statement: "Replace webhook with direct image generation from addre
 backend:
   - task: "Submission insert fixed to satisfy Supabase NOT NULL columns (defaults for email/phone/roof_size/monthly_bill)"
     implemented: true
-    working: NA
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "critical"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: NA
         agent: "main"
         comment: "Added safe defaults so minimal front-end form still inserts into submissions1 with NOT NULL constraints."
+      - working: true
+        agent: "testing"
+        comment: "✅ VERIFIED: POST /api/submissions with minimal data {name:'Form Check', address:'1600 Amphitheatre Parkway, Mountain View, CA', property_type:'residential', prospect_slug:'solar-partner'} returned 200 with submission_id: 45055d1a-6dd9-4f86-90f5-da8d9be9feb9. GET /api/submissions/{id} returned 200 with all required fields. Server logs confirm HTTP/2 201 Created to Supabase submissions1. GET /api/quotes/{id} returned 200 with Google Maps URLs. All tests passed (4/4). Minor: quotes1 table has schema issues with satellite_view_url column but this is non-fatal and doesn't affect core functionality."
 
 frontend:
   - task: "Green theme on quote page (consistent, no logo)"
