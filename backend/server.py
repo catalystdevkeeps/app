@@ -125,6 +125,7 @@ async def create_submission(submission_data: SubmissionCreate):
             'id': str(uuid.uuid4()),
             'prospect_slug': submission_dict.get('prospect_slug', 'solar-partner'),
             'name': submission_dict['name'],
+            'email': submission_dict.get('email', 'noemail@example.com'),  # Default email for minimal submissions
             'address': submission_dict['address'],
             'property_type': submission_dict.get('property_type', 'residential'),
             'created_at': datetime.now(timezone.utc).isoformat(),
