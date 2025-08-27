@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
-import { Zap, MapPin } from 'lucide-react';
+import { Eye, MapPin } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -50,11 +50,11 @@ const QuotePage = () => {
 
   if (loading) {
     return (
-      <div className="loading-container">
-        <div className="loading-card">
-          <div className="loading-spinner"></div>
-          <h1 className="loading-title">Loading Your Quote</h1>
-          <p className="loading-message">Just a moment...</p>
+      <div className="solar-loading-container">
+        <div className="solar-loading-card">
+          <div className="solar-loading-spinner"></div>
+          <h1 className="solar-loading-title">Loading Your Quote</h1>
+          <p className="solar-loading-message">Just a moment...</p>
         </div>
       </div>
     );
@@ -89,115 +89,117 @@ const QuotePage = () => {
   }
 
   return (
-    <div className="quote-page-container">
-      <div className="quote-page-content">
-        {/* Header */}
-        <div className="quote-header-section">
-          <div className="quote-logo">
-            <Zap size={32} className="logo-icon" />
-            <span className="logo-text">solar</span>
+    <div className="solar-quote-page">
+      <div className="solar-quote-container">
+        {/* Header with Logo */}
+        <div className="solar-quote-header">
+          <div className="solar-quote-logo">
+            <Eye className="logo-icon-green" />
+            <span className="logo-text-green">ese solar</span>
           </div>
         </div>
 
-        {/* Main Banner */}
-        <div className="quote-main-banner">
-          <h1 className="quote-main-title">Unlock Your Solar Savings Potential</h1>
-          <p className="quote-main-subtitle">Personalised Estimate for a Sustainable & Affordable Future</p>
+        {/* Main Green Banner */}
+        <div className="solar-main-banner-green">
+          <h1 className="solar-main-title-white">Unlock Your Solar Savings Potential</h1>
+          <p className="solar-main-subtitle-white">Personalised Estimate for a Sustainable & Affordable Future</p>
         </div>
 
         {/* Personal Greeting */}
-        <div className="quote-greeting-section">
-          <h2 className="quote-greeting">Hello {quote.name}</h2>
-          <p className="quote-intro-text">
+        <div className="solar-greeting-section">
+          <h2 className="solar-greeting-green">Hello {quote.name}</h2>
+          <p className="solar-intro-text">
             Thank you for exploring solar energy! We've generated a personalised savings assessment
             specifically for your property located at:
           </p>
-          <div className="quote-address-highlight">
-            <MapPin size={20} />
+          <div className="solar-address-highlight">
             {submission.address}
           </div>
         </div>
 
         {/* Property Analysis Section */}
-        <div className="property-analysis-section">
-          <h3 className="analysis-title">Your Property's Solar Analysis</h3>
-          <div className="property-views-grid">
-            <div className="property-view-card">
-              <h4>Satellite View</h4>
-              <div className="property-image-container">
+        <div className="solar-analysis-section">
+          <h3 className="solar-analysis-title-green">Your Property's Solar Analysis</h3>
+          <div className="solar-property-grid">
+            <div className="solar-view-card">
+              <h4 className="solar-view-title">Satellite View</h4>
+              <div className="solar-image-container">
                 {quote.satellite_view_url ? (
                   <img 
                     src={quote.satellite_view_url} 
                     alt="Satellite view of property" 
-                    className="property-image"
+                    className="solar-property-image"
                   />
                 ) : (
-                  <div className="property-image-placeholder">
+                  <div className="solar-image-placeholder">
                     <p>Satellite View</p>
                   </div>
                 )}
               </div>
-              <p className="image-description">Aerial imagery shows your roof's solar potential and layout.</p>
+              <p className="solar-image-description">Aerial imagery shows your roof's solar potential and layout.</p>
             </div>
             
-            <div className="property-view-card">
-              <h4>Street View</h4>
-              <div className="property-image-container">
+            <div className="solar-view-card">
+              <h4 className="solar-view-title">Street View</h4>
+              <div className="solar-image-container">
                 {quote.street_view_url ? (
                   <img 
                     src={quote.street_view_url} 
                     alt="Street view of property" 
-                    className="property-image"
+                    className="solar-property-image"
                   />
                 ) : (
-                  <div className="property-image-placeholder">
+                  <div className="solar-image-placeholder">
                     <p>Street View</p>
                   </div>
                 )}
               </div>
-              <p className="image-description">Ground-level view helps assess roof angle and potential shading.</p>
+              <p className="solar-image-description">Ground-level view helps assess roof angle and potential shading.</p>
             </div>
           </div>
         </div>
 
-        {/* Savings Comparison */}
-        <div className="savings-comparison-section">
-          <h3 className="savings-title">See How Much You Can Save Monthly</h3>
-          <div className="savings-comparison-grid">
-            <div className="current-bill-card">
-              <p className="bill-label">YOUR CURRENT AVERAGE MONTHLY BILL</p>
-              <p className="bill-amount">{formatCurrency(quote.current_monthly_bill)}</p>
+        {/* Savings Comparison Section */}
+        <div className="solar-savings-section">
+          <div className="solar-savings-border">
+            <h3 className="solar-savings-title-green">See How Much You Can Save Monthly</h3>
+            
+            <div className="solar-bills-grid">
+              <div className="solar-bill-card">
+                <p className="solar-bill-label">YOUR CURRENT AVERAGE MONTHLY BILL</p>
+                <p className="solar-bill-amount">{formatCurrency(quote.current_monthly_bill)}</p>
+              </div>
+              
+              <div className="solar-bill-card">
+                <p className="solar-bill-label">ESTIMATED SOLAR MONTHLY BILL</p>
+                <p className="solar-bill-amount">{formatCurrency(quote.estimated_monthly_bill)}</p>
+              </div>
             </div>
             
-            <div className="estimated-bill-card">
-              <p className="bill-label">ESTIMATED SOLAR MONTHLY BILL</p>
-              <p className="bill-amount">{formatCurrency(quote.estimated_monthly_bill)}</p>
+            <div className="solar-monthly-savings-green">
+              <p className="solar-savings-label-white">YOUR ESTIMATED MONTHLY SAVINGS</p>
+              <p className="solar-savings-amount-white">{formatCurrency(quote.monthly_savings)}</p>
+              <p className="solar-savings-percentage-white">That's an incredible {Math.round(quote.savings_percentage)}% reduction in your monthly energy costs!</p>
             </div>
-          </div>
-          
-          <div className="monthly-savings-highlight">
-            <p className="savings-label">YOUR ESTIMATED MONTHLY SAVINGS</p>
-            <p className="savings-amount">{formatCurrency(quote.monthly_savings)}</p>
-            <p className="savings-percentage">That's an incredible {Math.round(quote.savings_percentage)}% reduction in your monthly energy costs!</p>
           </div>
         </div>
 
         {/* Long-term Value */}
-        <div className="longterm-value-section">
-          <h3 className="longterm-title">Realising Long-Term Value</h3>
-          <div className="annual-savings-card">
-            <p className="annual-label">YOUR ESTIMATED ANNUAL SAVINGS</p>
-            <p className="annual-amount">{formatCurrency(quote.annual_savings)}</p>
+        <div className="solar-longterm-section">
+          <h3 className="solar-longterm-title">Realising Long-Term Value</h3>
+          <div className="solar-annual-card-green">
+            <p className="solar-annual-label-white">YOUR ESTIMATED ANNUAL SAVINGS</p>
+            <p className="solar-annual-amount-white">{formatCurrency(quote.annual_savings)}</p>
           </div>
         </div>
 
         {/* CTA Section */}
-        <div className="quote-cta-section">
-          <p className="cta-intro">Ready to take the next step towards energy independence and massive savings?</p>
-          <button className="cta-button-main">
+        <div className="solar-cta-section">
+          <p className="solar-cta-intro">Ready to take the next step towards energy independence and massive savings?</p>
+          <button className="solar-cta-button-green">
             SCHEDULE YOUR FREE SOLAR CONSULTATION
           </button>
-          <p className="cta-description">
+          <p className="solar-cta-description">
             Connect with our expert solar specialists. They can provide a precise quote, explain financing options, 
             and answer all your questions with no obligation.
           </p>
