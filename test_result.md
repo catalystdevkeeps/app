@@ -107,27 +107,33 @@ user_problem_statement: "Users cannot see quotes after submitting the form. Fix 
 backend:
   - task: "Harden /api/quotes/check to avoid schema validation errors and just return existence"
     implemented: true
-    working: NA
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: NA
         agent: "main"
         comment: "Updated endpoint to only return quote_exists based on quotes1 table; no Quote parsing."
+      - working: true
+        agent: "testing"
+        comment: "✅ PASSED - GET /api/quotes/check/{id} returns 200 with quote_exists boolean. Tested with both existing quote (returns true) and new submission (returns false). No schema validation errors encountered."
 
   - task: "Enrich /api/quotes/{submission_id} by joining submissions1 and quotes1 and deriving missing fields"
     implemented: true
-    working: NA
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: NA
         agent: "main"
         comment: "Added robust mapping and fallbacks (derive monthly/annual savings, handle missing images, parse created_at)."
+      - working: true
+        agent: "testing"
+        comment: "✅ PASSED - GET /api/quotes/{id} successfully returns enriched quote data with all required fields (name, savings calculations, etc.) for existing quotes. Returns 404 for submissions without quotes. Field derivation and fallbacks working correctly."
 
 frontend:
   - task: "Submit form and poll for quote, then render quote page"
