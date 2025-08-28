@@ -91,8 +91,8 @@ const LoadingPage = () => {
         padding: '1.5rem', boxShadow: '0 10px 30px rgba(0,0,0,0.06)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-          <div style={{ width: 12, height: 12, borderRadius: 9999, background: '#16a34a' }} />
-          <h2 style={{ margin: 0, color: '#065f46', fontWeight: 800 }}>Preparing Your Solar Quote</h2>
+          <div style={{ width: 12, height: 12, borderRadius: 9999, background: '#FF6B35' }} />
+          <h2 style={{ margin: 0, color: '#FF6B35', fontWeight: 800 }}>Preparing Your Solar Quote</h2>
         </div>
         <p style={{ color: '#374151', marginBottom: 14 }}>Almost there — generating your personalised images and savings.</p>
 
