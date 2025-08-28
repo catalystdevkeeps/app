@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 
 class SolarQuoteAPITester:
-    def __init__(self, base_url="https://problem-repair.preview.emergentagent.com"):
+    def __init__(self, base_url="https://solar-quote-template.preview.emergentagent.com"):
         self.base_url = base_url
         self.api_url = f"{base_url}/api"
         self.tests_run = 0

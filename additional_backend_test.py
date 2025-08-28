@@ -3,7 +3,7 @@ import json
 
 def test_additional_scenarios():
     """Test additional scenarios for the minimal submission flow"""
-    base_url = "https://problem-repair.preview.emergentagent.com"
+    base_url = "https://solar-quote-template.preview.emergentagent.com"
     api_url = f"{base_url}/api"
     
     print("🚀 Testing Additional Scenarios for Minimal Submission Flow")
