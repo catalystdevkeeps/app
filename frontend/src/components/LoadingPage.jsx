@@ -84,7 +84,7 @@ const LoadingPage = () => {
   return (
     <div style={{
       minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: '#f0fdf4', padding: '2rem'
+      background: '#fff7ed', padding: '2rem'
     }}>
       <div style={{
         width: '100%', maxWidth: 520, background: 'white', borderRadius: 16, border: '1px solid #e5e7eb',
