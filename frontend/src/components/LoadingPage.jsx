@@ -96,16 +96,16 @@ const LoadingPage = () => {
         </div>
         <p style={{ color: '#374151', marginBottom: 14 }}>Almost there — generating your personalised images and savings.</p>
 
-        <div style={{ width: '100%', height: 10, background: '#dcfce7', borderRadius: 9999, overflow: 'hidden' }}>
+        <div style={{ width: '100%', height: 10, background: '#fed7aa', borderRadius: 9999, overflow: 'hidden' }}>
           <div
             style={{
               width: `${progress}%`, height: '100%',
-              background: 'linear-gradient(90deg, #16a34a 0%, #22c55e 100%)',
+              background: 'linear-gradient(90deg, #FF6B35 0%, #FF8C42 100%)',
               transition: 'width 120ms ease-out'
             }}
           />
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#065f46', marginTop: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#FF6B35', marginTop: 8 }}>
           <span>Loading</span>
           <span>{Math.min(progress, 100)}%</span>
         </div>
